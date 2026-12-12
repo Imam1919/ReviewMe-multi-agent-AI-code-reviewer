@@ -48,6 +48,19 @@ class ServerSettings:
     queue_backend: str = "inline"  # "inline" (no Redis, dev only) or "arq" (Redis)
     max_diff_bytes: int = 500_000
     auto_create_tables: bool = False
+    # Dashboard (Phase 2)
+    github_client_id: str | None = None
+    github_client_secret: str | None = None
+    session_secret: str | None = None
+    public_url: str = "http://localhost:8000"  # where GitHub sends people back after login
+    auth_mode: str = "github"  # "github" (Sign in with GitHub) or "dev" (no login, local only)
+    dashboard_dir: str = "dashboard/dist"
+    after_login_url: str = "/"  # e.g. http://localhost:5173/ while running the Vite dev server
+    github_web_url: str = "https://github.com"
+
+    @property
+    def secure_cookies(self) -> bool:
+        return self.public_url.startswith("https://")
 
     @classmethod
     def from_env(cls) -> ServerSettings:
@@ -70,7 +83,25 @@ class ServerSettings:
             queue_backend=os.getenv("QUEUE_BACKEND", "inline").lower(),
             max_diff_bytes=_int_env("MAX_DIFF_BYTES", 500_000),
             auto_create_tables=os.getenv("AUTO_CREATE_TABLES", "false").lower() in ("1", "true"),
+            github_client_id=os.getenv("GITHUB_CLIENT_ID") or None,
+            github_client_secret=os.getenv("GITHUB_CLIENT_SECRET") or None,
+            session_secret=os.getenv("SESSION_SECRET") or None,
+            public_url=(os.getenv("PUBLIC_URL") or "http://localhost:8000").rstrip("/"),
+            auth_mode=(os.getenv("AUTH_MODE") or "github").lower(),
+            dashboard_dir=os.getenv("DASHBOARD_DIR") or "dashboard/dist",
+            after_login_url=os.getenv("AFTER_LOGIN_URL") or "/",
+            github_web_url=(os.getenv("GITHUB_WEB_URL") or "https://github.com").rstrip("/"),
         )
+
+    def missing_dashboard_settings(self) -> list[str]:
+        """What's needed for 'Sign in with GitHub'. Dev mode only needs a session secret."""
+        missing = [] if self.session_secret else ["SESSION_SECRET"]
+        if self.auth_mode == "github":
+            if not self.github_client_id:
+                missing.append("GITHUB_CLIENT_ID")
+            if not self.github_client_secret:
+                missing.append("GITHUB_CLIENT_SECRET")
+        return missing
 
     def missing_app_settings(self) -> list[str]:
         missing = []

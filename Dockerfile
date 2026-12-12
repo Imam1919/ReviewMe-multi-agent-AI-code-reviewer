@@ -1,3 +1,12 @@
+# Stage 1: build the React dashboard
+FROM node:22-slim AS dashboard
+WORKDIR /dashboard
+COPY dashboard/package.json dashboard/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY dashboard/ ./
+RUN npm run build
+
+# Stage 2: the Python server
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -13,6 +22,7 @@ RUN pip install ".[server]"
 
 COPY alembic.ini ./
 COPY migrations ./migrations
+COPY --from=dashboard /dashboard/dist ./dashboard/dist
 
 # Don't run as root
 RUN useradd --create-home appuser

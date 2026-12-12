@@ -185,6 +185,75 @@ alembic upgrade head
 
 A test fails if the models and migrations ever drift apart.
 
+## Dashboard (Phase 2)
+
+![Review page](docs/screenshots/review.png)
+
+A web dashboard served by the same FastAPI server. Sign in with GitHub to see every review, rate each
+finding 👍 or 👎, see which reviewer is actually useful, retry failed reviews, and change a repository's
+settings. *(Screenshots use demo data from `scripts/seed_demo_data.py`.)*
+
+| Overview | Repository insights |
+|---|---|
+| ![Overview](docs/screenshots/overview.png) | ![Insights](docs/screenshots/insights.png) |
+
+### Set it up
+
+1. **Turn on "Sign in with GitHub" for your App.** GitHub → Settings → Developer settings → GitHub Apps →
+   your App → **Edit**. On the **General** page:
+   - **Callback URL:** `http://localhost:8000/auth/callback`
+   - Copy the **Client ID**, and click **Generate a new client secret** and copy it.
+   - Save changes.
+2. **Add to `.env`:**
+   ```
+   GITHUB_CLIENT_ID=Iv23li...
+   GITHUB_CLIENT_SECRET=...
+   SESSION_SECRET=<python -c "import secrets; print(secrets.token_hex(32))">
+   PUBLIC_URL=http://localhost:8000
+   AUTH_MODE=github
+   ```
+3. **Update the database and build the dashboard** (needs Node.js 20+):
+   ```powershell
+   .venv\Scripts\activate
+   pip install -e ".[dev]"
+   alembic upgrade head
+   cd dashboard
+   npm install
+   npm run build
+   cd ..
+   ```
+4. **Start the server** as before (`uvicorn reviewbot.server.api:app --reload`) and open
+   **http://localhost:8000**.
+
+**Try it with demo data, no GitHub needed:**
+```powershell
+python scripts/seed_demo_data.py --database sqlite+aiosqlite:///./demo.db
+$env:DATABASE_URL="sqlite+aiosqlite:///./demo.db"; $env:AUTH_MODE="dev"
+uvicorn reviewbot.server.api:app --port 8001
+```
+Then open http://localhost:8001. `AUTH_MODE=dev` has no login at all, so only use it on your own computer.
+
+### How it works
+
+- **Login:** the App's own user authorization (OAuth). After GitHub sends the user back, the server
+  swaps the code for a user token, reads who they are and which installations *of this App* they can
+  access, and stores that in a signed cookie. The user token is never stored. A random `state`
+  value in a short-lived cookie stops login CSRF.
+- **Access control:** every query is filtered to the user's installations, so you can't see a repo,
+  review or finding, or change feedback or settings, outside them (they come back as 404).
+- **CSRF:** every change requires an `X-Requested-With: reviewbot` header, which another website can't
+  add to a cross-site request, and cookies are `HttpOnly` + `SameSite=Lax` (+ `Secure` on https).
+- **API:** typed with Pydantic, so http://localhost:8000/docs documents every endpoint:
+  `/api/me`, `/api/repos`, `/api/repos/{id}`, `PUT /api/repos/{id}/settings`,
+  `/api/repos/{id}/reviews`, `/api/reviews/{id}`, `POST /api/reviews/{id}/retry`,
+  `POST /api/findings/{id}/feedback`, `/api/stats`.
+- **Frontend:** React + TypeScript + Vite, TanStack Query (caching, polling while a review runs,
+  optimistic 👍/👎 that rolls back on error), React Router, Tailwind CSS, Recharts. Built files are
+  served by FastAPI, with client-side routes falling back to `index.html`.
+- **Design:** severity always has a word and a shape (◆ ▲ ● ○), never color alone; the chart colors are a
+  pair checked for color-blind safety; works on phones; keyboard focus is visible; motion respects
+  "reduce motion".
+
 ## CLI options
 
 | Flag | What it does |
@@ -246,6 +315,10 @@ reviewbot/
     github_app.py        # App JWT + cached installation tokens
     db.py                # SQLAlchemy models
     settings.py
+    auth.py              # Sign in with GitHub, signed session cookies, CSRF check
+    dashboard_api.py     # /api/... endpoints for the dashboard
+dashboard/               # React + TypeScript frontend (see dashboard/README.md)
+scripts/seed_demo_data.py  # fills a separate database with demo reviews
 migrations/              # Alembic database migrations
 docker-compose.yml       # postgres + redis + migrate + api + worker
 tests/                   # pytest suite, runs offline (SQLite, fake GitHub, mock LLM)
@@ -256,8 +329,8 @@ tests/                   # pytest suite, runs offline (SQLite, fake GitHub, mock
 - [x] **Week 1-2:** CLI, four agents, parallel review, structured output, post to GitHub, GitHub Action
 - [x] **Week 3:** GitHub App: FastAPI webhook server (HMAC signature check), Redis/arq job queue,
       PostgreSQL + Alembic, idempotency, superseded commits, retries, Docker Compose.
-- [ ] **Week 4:** React dashboard: review history per repo, findings by severity, 👍/👎 feedback on
-      each comment, per-repo settings, token usage per review.
+- [x] **Week 4:** Dashboard: Sign in with GitHub, review history, findings with 👍/👎, usefulness per
+      reviewer, per-repo settings, retry failed reviews.
 - [ ] **Week 5:** Evaluation + polish: a test repo with ~20 planted bugs, compare `--single` vs multi-agent
       (bugs caught, false positives, tokens), feed Semgrep / linter output to the reviewers, Docker, deploy.
 

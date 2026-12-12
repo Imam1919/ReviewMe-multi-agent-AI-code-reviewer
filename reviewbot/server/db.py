@@ -150,8 +150,10 @@ class FindingRow(Base):
     confidence: Mapped[float] = mapped_column(Float)
     reviewer: Mapped[str] = mapped_column(String(100))
     is_inline: Mapped[bool] = mapped_column(Boolean, default=True)
-    # 👍 = 1, 👎 = -1, no feedback = 0 (set from the dashboard in Phase 2)
+    # 👍 = 1, 👎 = -1, no feedback = 0 (set from the dashboard)
     feedback: Mapped[int] = mapped_column(SmallInteger, default=0)
+    feedback_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    feedback_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     review: Mapped[Review] = relationship(back_populates="findings")
 
