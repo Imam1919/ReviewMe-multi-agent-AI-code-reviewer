@@ -157,7 +157,7 @@ async def _app_check() -> int:
     """Verify the GitHub App ID, private key and installations from .env."""
     try:
         from .server.github_app import GitHubAppAuth
-        from .server.settings import ServerSettings
+        from .server.settings import ServerSettings, redact_url
     except ImportError:
         console.print('[red]Server extras not installed. Run: pip install -e ".[server]"[/]')
         return 2
@@ -200,7 +200,7 @@ async def _app_check() -> int:
         await auth.close()
     if s.webhook_secret:
         console.print("[green]✓ Webhook secret is set[/]")
-    console.print(f"[dim]database: {s.database_url}  ·  queue: {s.queue_backend}[/]")
+    console.print(f"[dim]database: {redact_url(s.database_url)}  ·  queue: {s.queue_backend}[/]")
     return 0 if ok else 1
 
 

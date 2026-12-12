@@ -3,9 +3,10 @@ from pathlib import Path
 import pytest
 
 from reviewbot.agents import Analyzer, Summarizer
+from reviewbot.agents.reviewers import SecurityReviewer, is_test_path, snap_line
 from reviewbot.config import LLMSettings, ReviewConfig
 from reviewbot.llm import LLMError, MockLLM, extract_json
-from reviewbot.models import Finding
+from reviewbot.models import Chunk, Finding
 from reviewbot.pipeline import run_review
 
 SAMPLE = (Path(__file__).parent / "fixtures" / "sample.diff").read_text()
@@ -127,3 +128,43 @@ async def test_single_agent_mode_runs():
     run = await run_review(SAMPLE, ReviewConfig(), MockLLM(LLMSettings()), single=True)
     assert run.mode == "single-agent baseline"
     assert run.result.inline
+
+
+# ---------- Prompt helpers: line snapping and test-file detection ----------
+
+CHUNK = Chunk(
+    path="app/plugins.py", language="python", line_range=(41, 44),
+    text="L41   def load(code):\nL42 +     try:\nL43 +         return eval(code)\nL44 +     except:",
+)
+
+
+def test_snap_line_moves_to_the_quoted_code():
+    assert snap_line(CHUNK, 43, "return eval(code)") == 43  # already right
+    assert snap_line(CHUNK, 43, "except:") == 44  # off by one -> fixed
+    assert snap_line(CHUNK, 41, "  return   eval(code) ") == 43  # whitespace doesn't matter
+    assert snap_line(CHUNK, 43, None) == 43  # no quote -> unchanged
+    assert snap_line(CHUNK, 43, "something else") == 43  # no match -> unchanged
+    assert snap_line(CHUNK, 20, "except:") == 20  # too far away -> unchanged
+
+
+def test_is_test_path():
+    assert is_test_path("tests/test_server.py")
+    assert is_test_path("src/components/Button.test.tsx".replace(".tsx", ".ts"))
+    assert is_test_path("tests/fixtures/sample.diff")
+    assert not is_test_path("reviewbot/server/api.py")
+
+
+class _QuotingLLM(MockLLM):
+    """Returns a finding with the wrong line number but the right quoted code."""
+
+    async def _chat_json(self, system, user, role):
+        self.usage.add(role, 10, 10)
+        assert "KIND: application code" in user
+        return {"findings": [{"line": 43, "code": "except:", "severity": "medium",
+                              "category": "error-handling", "title": "Bare except",
+                              "message": "m", "confidence": 0.9}]}
+
+
+async def test_reviewer_snaps_model_line_numbers():
+    findings = await SecurityReviewer(_QuotingLLM(LLMSettings())).review_chunk(CHUNK)
+    assert [(f.line, f.title) for f in findings] == [(44, "Bare except")]

@@ -140,7 +140,8 @@ async def deliver(client, event: str, payload: dict, delivery: str = "d-1", sign
     )
 
 
-REPO = {"id": 555, "full_name": "o/r", "private": False}
+REPO = {"id": 555, "full_name": "o/r", "private": False,
+        "owner": {"login": "o", "type": "User"}}
 INSTALL = {"id": 777, "account": {"login": "o", "type": "User"}}
 
 
@@ -235,6 +236,39 @@ async def test_pr_opened_is_reviewed_end_to_end(env):
     async with db.session() as s:
         cats = set((await s.scalars(select(FindingRow.category))).all())
     assert {"sql-injection", "hardcoded-secret", "command-injection"} <= cats
+
+
+async def test_installation_name_filled_from_repo_owner(env):
+    """pull_request payloads carry no account; if the installation event was missed,
+    the repo owner's name is used instead of leaving it blank."""
+    payload = pr_payload()
+    payload["installation"] = {"id": 777}  # what GitHub really sends in pull_request events
+    await deliver(env["client"], "pull_request", payload)
+    async with env["db"].session() as s:
+        inst = (await s.scalars(select(Installation))).one()
+    assert inst.account_login == "o"
+
+
+def test_bad_numbers_in_settings_give_a_clear_error(monkeypatch):
+    monkeypatch.setenv("MAX_DIFF_BYTES", "lots")
+    with pytest.raises(ValueError, match="MAX_DIFF_BYTES"):
+        ServerSettings.from_env()
+    monkeypatch.setenv("MAX_DIFF_BYTES", "")
+    assert ServerSettings.from_env().max_diff_bytes == 500_000
+
+
+def test_empty_github_api_url_uses_default(monkeypatch):
+    from reviewbot.github_client import api_url
+
+    monkeypatch.setenv("GITHUB_API_URL", "")
+    assert api_url() == "https://api.github.com"
+
+
+def test_redact_url():
+    from reviewbot.server.settings import redact_url
+
+    assert redact_url("postgresql+asyncpg://u:secret@db:5432/x") == "postgresql+asyncpg://u:***@db:5432/x"
+    assert "secret" not in redact_url("redis://:secret@host:6379")
 
 
 async def test_duplicate_delivery_is_ignored(env):
@@ -375,6 +409,8 @@ def test_build_config_repo_file_overrides_dashboard():
     cfg = build_config({"min_severity": "high", "max_inline_comments": 5}, "min_severity: medium\n")
     assert cfg.min_severity.value == "medium" and cfg.max_inline_comments == 5
     assert build_config(None, ":: not yaml ::").min_severity.value == "low"  # bad file -> defaults
+    assert build_config({"max_inline_comments": 3}, "- a\n- list\n").max_inline_comments == 3
+    assert build_config(None, "just a string").min_severity.value == "low"
 
 
 def test_normalize_database_url():

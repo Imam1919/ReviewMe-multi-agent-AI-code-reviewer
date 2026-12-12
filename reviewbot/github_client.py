@@ -15,7 +15,7 @@ API = "https://api.github.com"
 
 def api_url() -> str:
     """GITHUB_API_URL lets you point at GitHub Enterprise Server or a local fake for testing."""
-    return os.getenv("GITHUB_API_URL", API).rstrip("/")
+    return (os.getenv("GITHUB_API_URL") or API).rstrip("/")  # empty value -> default
 
 PR_URL_RE = re.compile(r"github\.com/([^/\s]+)/([^/\s]+)/pull/(\d+)")
 PR_SHORT_RE = re.compile(r"^([^/\s]+)/([^/#\s]+)#(\d+)$")
