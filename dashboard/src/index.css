@@ -1,0 +1,69 @@
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/latin-500.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-500.css";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  /* Paper and ink */
+  --color-paper: #f4f6f8;
+  --color-surface: #ffffff;
+  --color-ink: #16222e;
+  --color-pencil: #5a6876;
+  --color-faint: #8a97a4;
+  --color-rule: #d9dfe5;
+  --color-rule-strong: #b9c3cd;
+  --color-highlight: #ffe58a;
+  --color-highlight-soft: #fff6cf;
+  --color-link: #1f5fbf;
+
+  /* Severity: text-safe ink + a pale wash for tags */
+  --color-critical: #b42318;
+  --color-critical-wash: #fdecea;
+  --color-high: #b54708;
+  --color-high-wash: #fef0e6;
+  --color-medium: #8a6100;
+  --color-medium-wash: #fff4d1;
+  --color-low: #4b5a68;
+  --color-low-wash: #eef1f4;
+
+  /* Review status */
+  --color-good: #0f7b3a;
+  --color-good-wash: #e6f4ea;
+
+  /* Charts (validated pair, see dataviz notes in README) */
+  --color-series-1: #257de0;
+  --color-series-2: #f47230;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-link);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+.pulse-dot { animation: pulse-dot 1.4s ease-in-out infinite; }

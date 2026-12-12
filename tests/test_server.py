@@ -4,17 +4,22 @@ Everything runs offline: SQLite instead of Postgres, the inline queue instead of
 MockLLM instead of a real model, and a fake GitHub API.
 """
 
-import hashlib
-import hmac
-import json
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
 import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
+from helpers import (
+    INSTALL,
+    REPO,
+    SECRET,
+    SHA_A,
+    SHA_B,
+    deliver,
+    pr_payload,
+    sign,
+)
 from sqlalchemy import func, select
 
 from reviewbot.config import LLMSettings
@@ -27,70 +32,6 @@ from reviewbot.server.jobs import JobContext, build_config, run_review_job
 from reviewbot.server.queue import InlineQueue
 from reviewbot.server.settings import ServerSettings, normalize_database_url
 from reviewbot.server.webhooks import verify_signature
-
-SECRET = "test-webhook-secret"
-SAMPLE_DIFF = (Path(__file__).parent / "fixtures" / "sample.diff").read_text()
-SHA_A = "a" * 40
-SHA_B = "b" * 40
-
-
-@pytest.fixture(scope="session")
-def private_key() -> str:
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    return key.private_bytes(
-        serialization.Encoding.PEM,
-        serialization.PrivateFormat.PKCS8,
-        serialization.NoEncryption(),
-    ).decode()
-
-
-class FakeGitHub:
-    """Just enough of the GitHub API for the worker."""
-
-    def __init__(self):
-        self.head_sha = SHA_A
-        self.state = "open"
-        self.diff = SAMPLE_DIFF
-        self.config_yaml: str | None = None
-        self.fail_diff_times = 0  # return 502 this many times before succeeding
-        self.pr_status = 200
-        self.posted: list[dict] = []
-        self.token_requests = 0
-
-    def handler(self, request: httpx.Request) -> httpx.Response:
-        path = request.url.path
-        if request.method == "POST" and path.endswith("/access_tokens"):
-            self.token_requests += 1
-            assert request.headers["authorization"].startswith("Bearer ")
-            expires = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
-            return httpx.Response(201, json={"token": "ghs_test", "expires_at": expires})
-        if request.method == "GET" and path == "/app":
-            return httpx.Response(200, json={"name": "reviewbot-test"})
-        if path.endswith("/contents/.reviewbot.yml"):
-            if self.config_yaml is None:
-                return httpx.Response(404, json={"message": "Not Found"})
-            return httpx.Response(200, text=self.config_yaml)
-        if request.method == "POST" and path.endswith("/reviews"):
-            assert request.headers["authorization"] == "Bearer ghs_test"
-            self.posted.append(json.loads(request.content))
-            return httpx.Response(200, json={"id": 1000 + len(self.posted),
-                                             "html_url": "https://github.com/o/r/pull/1#review"})
-        if request.method == "GET" and "/pulls/" in path:
-            if self.pr_status != 200:
-                return httpx.Response(self.pr_status, json={"message": "nope"})
-            if request.headers.get("accept") == "application/vnd.github.v3.diff":
-                if self.fail_diff_times > 0:
-                    self.fail_diff_times -= 1
-                    return httpx.Response(502, text="Bad Gateway")
-                return httpx.Response(200, text=self.diff)
-            return httpx.Response(200, json={"state": self.state, "head": {"sha": self.head_sha},
-                                             "title": "Test PR", "user": {"login": "dev"}})
-        return httpx.Response(404, json={"message": f"unexpected {request.method} {path}"})
-
-
-@pytest.fixture
-def fake_github():
-    return FakeGitHub()
 
 
 @pytest.fixture
@@ -118,42 +59,6 @@ async def env(tmp_path, private_key, fake_github):
         await client.aclose()
     await auth.close()
     await db.dispose()
-
-
-# ---------- helpers ----------
-
-def sign(body: bytes) -> str:
-    return "sha256=" + hmac.new(SECRET.encode(), body, hashlib.sha256).hexdigest()
-
-
-async def deliver(client, event: str, payload: dict, delivery: str = "d-1", signature=None):
-    body = json.dumps(payload).encode()
-    return await client.post(
-        "/webhooks/github",
-        content=body,
-        headers={
-            "X-GitHub-Event": event,
-            "X-GitHub-Delivery": delivery,
-            "X-Hub-Signature-256": signature if signature is not None else sign(body),
-            "Content-Type": "application/json",
-        },
-    )
-
-
-REPO = {"id": 555, "full_name": "o/r", "private": False,
-        "owner": {"login": "o", "type": "User"}}
-INSTALL = {"id": 777, "account": {"login": "o", "type": "User"}}
-
-
-def pr_payload(action="opened", sha=SHA_A, draft=False, number=1):
-    return {
-        "action": action,
-        "number": number,
-        "pull_request": {"number": number, "head": {"sha": sha}, "title": "Add stuff",
-                         "user": {"login": "dev"}, "draft": draft},
-        "repository": REPO,
-        "installation": INSTALL,
-    }
 
 
 async def count(db, model):

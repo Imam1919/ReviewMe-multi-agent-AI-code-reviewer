@@ -13,3 +13,7 @@ secrets/*
 !secrets/README.md
 *.pem
 *.db
+
+# Dashboard
+dashboard/node_modules/
+dashboard/dist/

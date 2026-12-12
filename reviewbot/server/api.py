@@ -1,6 +1,7 @@
-"""FastAPI web server: receives GitHub webhooks.
+"""FastAPI web server: GitHub webhooks, the dashboard API and the dashboard itself.
 
 Run locally:   uvicorn reviewbot.server.api:app --reload
+Dashboard:     http://localhost:8000
 API docs:      http://localhost:8000/docs
 """
 
@@ -8,11 +9,17 @@ from __future__ import annotations
 
 import json
 import logging
+import secrets
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select, text
 
+from . import auth as auth_routes
+from . import dashboard_api
 from .db import Database, Review
 from .github_app import GitHubAppAuth
 from .jobs import JobContext
@@ -27,6 +34,7 @@ def create_app(
     settings: ServerSettings | None = None,
     db: Database | None = None,
     queue=None,
+    oauth_transport=None,
 ) -> FastAPI:
     """Build the app. Tests pass their own db/queue; in production they come from settings."""
 
@@ -52,7 +60,16 @@ def create_app(
                 q = InlineQueue(JobContext(db=database, auth=auth, settings=s))
                 log.warning("QUEUE_BACKEND=inline: reviews run inside the web process (dev only)")
 
+        if not s.session_secret:
+            s.session_secret = secrets.token_hex(32)
+            log.warning("SESSION_SECRET not set: using a temporary one (you'll be signed out "
+                        "whenever the server restarts)")
+        if s.auth_mode == "dev":
+            log.warning("AUTH_MODE=dev: the dashboard has NO login. Never use this on a server.")
+
         app.state.settings, app.state.db, app.state.queue = s, database, q
+        app.state.oauth = auth_routes.GitHubOAuth(s, transport=oauth_transport)
+        _mount_dashboard(app, Path(s.dashboard_dir))
         yield
         if hasattr(q, "close"):
             await q.close()
@@ -61,7 +78,9 @@ def create_app(
         if db is None:
             await database.dispose()
 
-    app = FastAPI(title="reviewbot", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="reviewbot", version="0.3.0", lifespan=lifespan)
+    app.include_router(auth_routes.router)
+    app.include_router(dashboard_api.router)
 
     @app.get("/health")
     async def health(request: Request):
@@ -94,6 +113,32 @@ def create_app(
         return result
 
     return app
+
+
+RESERVED = ("api/", "auth/", "webhooks/", "docs", "openapi.json", "redoc", "health")
+
+
+def _mount_dashboard(app: FastAPI, dist: Path) -> None:
+    """Serve the built React app (dashboard/dist). Any other path returns index.html so
+    client-side routes like /reviews/12 work on refresh."""
+    if getattr(app.state, "dashboard_mounted", False):
+        return
+    app.state.dashboard_mounted = True
+    index = dist / "index.html"
+    if (dist / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def spa(full_path: str):
+        if full_path.startswith(RESERVED):
+            raise HTTPException(status_code=404)
+        if not index.is_file():
+            return JSONResponse({"message": "The dashboard isn't built yet. Run: cd dashboard; "
+                                            "npm install; npm run build"}, status_code=200)
+        candidate = (dist / full_path).resolve()
+        if full_path and candidate.is_file() and dist.resolve() in candidate.parents:
+            return FileResponse(candidate)  # favicon.svg etc.
+        return FileResponse(index)
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
