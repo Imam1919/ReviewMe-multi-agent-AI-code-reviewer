@@ -18,6 +18,26 @@ def normalize_database_url(url: str) -> str:
     return url
 
 
+def redact_url(url: str) -> str:
+    """Hide the password in a database/redis URL before printing or logging it."""
+    try:
+        from sqlalchemy.engine import make_url
+
+        return make_url(url).render_as_string(hide_password=True)
+    except Exception:  # noqa: BLE001 - not a URL SQLAlchemy understands; hide it all
+        return url.split("@")[-1] if "@" in url else url
+
+
+def _int_env(name: str, default: int) -> int:
+    value = os.getenv(name, "").strip()
+    if not value:
+        return default
+    try:
+        return int(value)
+    except ValueError:
+        raise ValueError(f"{name} must be a whole number of bytes, got {value!r}") from None
+
+
 @dataclass
 class ServerSettings:
     github_app_id: str | None = None
@@ -48,7 +68,7 @@ class ServerSettings:
             ),
             redis_url=os.getenv("REDIS_URL", "redis://localhost:6379"),
             queue_backend=os.getenv("QUEUE_BACKEND", "inline").lower(),
-            max_diff_bytes=int(os.getenv("MAX_DIFF_BYTES", "500000")),
+            max_diff_bytes=_int_env("MAX_DIFF_BYTES", 500_000),
             auto_create_tables=os.getenv("AUTO_CREATE_TABLES", "false").lower() in ("1", "true"),
         )
 

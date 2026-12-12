@@ -216,6 +216,12 @@ Other commands: `reviewbot app-check` checks your GitHub App ID, private key, pe
 - **Idempotent by design.** A unique constraint on (repo, PR, commit) absorbs duplicate deliveries; jobs are
   enqueued with a fixed id; finished jobs are no-ops when re-run; the GitHub review id is stored before results
   so a crash can't cause a double post.
+- **Prompts written against false positives.** Reviewers are told they only see part of each file (so
+  never claim a missing import), which inputs are trusted (env vars, settings) vs untrusted (requests,
+  webhooks, function parameters), and that test files use fake secrets on purpose. Each finding must
+  name a concrete trigger.
+- **Line snapping.** Reviewers quote the code they mean; if the model's line number is off, the finding
+  moves to the nearest added line (within 5) that contains that code.
 - **Transient vs permanent failures.** 5xx, rate limits and network errors are retried with back-off;
   anything else fails fast with the error saved on the review.
 
@@ -262,5 +268,19 @@ tests/                   # pytest suite, runs offline (SQLite, fake GitHub, mock
 | Single agent | ? / 20 | ? | ? |
 | Multi-agent | ? / 20 | ? | ? |
 
-First data point (one PR, `demo/bad_code.py`, Groq `openai/gpt-oss-120b`): **13 / 14 planted bugs, 0 false
-positives**, including 4 logic/access-control bugs the offline pattern rules can't find.
+Early results (Groq `openai/gpt-oss-120b`, one run each, so treat as rough):
+
+| Input | Prompts | Bugs caught | Findings | Real issues | Noise |
+|---|---|---|---|---|---|
+| `demo/bad_code.py` (14 planted bugs) | v1 | 13 / 14 | 13 | 13 | 0 |
+| `demo/bad_code.py` (14 planted bugs) | v2 (tuned) | 13 / 14 | 16 | 15 | 1 |
+| Phase 1 server code (12 files, real code) | v1 | - | 26 | ~3 | ~23 |
+| Phase 1 server code (12 files, real code) | v2 (tuned) | - | 15 | ~4 | ~11 |
+
+v1 was great on planted bugs but mostly noise on real code: it claimed imports were missing that were
+just outside the diff, treated environment variables as attacker input, and flagged fake secrets in
+tests. v2 adds explicit rules for what the model can't see, what counts as trusted input, and how to
+treat test files. Noise roughly halved, recall on planted bugs stayed the same, and it found a real
+bug v1 missed (a `.reviewbot.yml` that isn't a mapping crashed the job - now fixed). Remaining noise:
+local-dev passwords in `docker-compose.yml`, "awaiting `AsyncSession.delete`" (which is correct),
+and framework conventions. That's the Week 5 target.

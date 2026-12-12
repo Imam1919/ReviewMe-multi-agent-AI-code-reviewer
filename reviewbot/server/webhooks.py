@@ -40,15 +40,27 @@ def verify_signature(body: bytes, signature_header: str | None, secret: str | No
 # --------------------------------------------------------------------------------------
 
 
-async def upsert_installation(session: AsyncSession, inst: dict) -> Installation:
+async def upsert_installation(
+    session: AsyncSession, inst: dict, fallback_account: dict | None = None
+) -> Installation:
+    """Create or update an installation.
+
+    `installation` events carry the account (user/org) that installed the app, but
+    `pull_request` events only carry the installation id. If the installation event was
+    missed (e.g. the server wasn't running), `fallback_account` - the repository owner -
+    fills in the name so it's never left blank.
+    """
     row = await session.scalar(select(Installation).where(Installation.github_id == inst["id"]))
     account = inst.get("account") or {}
     if row is None:
-        row = Installation(github_id=inst["id"], account_login=account.get("login", ""))
+        row = Installation(github_id=inst["id"], account_login="")
         session.add(row)
     if account:
         row.account_login = account.get("login", row.account_login)
         row.account_type = account.get("type", row.account_type or "User")
+    elif fallback_account and not row.account_login:
+        row.account_login = fallback_account.get("login", "")
+        row.account_type = fallback_account.get("type", row.account_type or "User")
     await session.flush()
     return row
 
@@ -123,7 +135,9 @@ async def _on_pull_request(
         return {"status": "ignored", "reason": "no installation in payload"}
 
     async with db.session() as session:
-        inst = await upsert_installation(session, payload["installation"])
+        inst = await upsert_installation(
+            session, payload["installation"], fallback_account=payload["repository"].get("owner")
+        )
         if inst.suspended:
             await session.commit()
             return {"status": "ignored", "reason": "installation suspended"}

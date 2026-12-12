@@ -50,9 +50,15 @@ def build_config(repo_settings: dict | None, yaml_text: str | None) -> ReviewCon
     data = dict(repo_settings or {})
     if yaml_text:
         try:
-            data.update(yaml.safe_load(yaml_text) or {})
+            loaded = yaml.safe_load(yaml_text) or {}
         except yaml.YAMLError as e:
             log.warning("Ignoring invalid .reviewbot.yml: %s", e)
+            loaded = {}
+        if isinstance(loaded, dict):
+            data.update(loaded)
+        else:  # e.g. the file is a list or a single value
+            log.warning("Ignoring .reviewbot.yml: expected key: value settings, got %s",
+                        type(loaded).__name__)
     try:
         return ReviewConfig(**data)
     except ValidationError as e:
