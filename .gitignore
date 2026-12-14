@@ -17,3 +17,6 @@ secrets/*
 # Dashboard
 dashboard/node_modules/
 dashboard/dist/
+
+# Evaluation scratch runs
+evaluation/results/smoke*/

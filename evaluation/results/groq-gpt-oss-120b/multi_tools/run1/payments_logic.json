@@ -1,0 +1,77 @@
+{
+  "case": "payments_logic",
+  "mode": "multi+tools",
+  "findings": [
+    {
+      "path": "billing/invoices.py",
+      "line": 27,
+      "severity": "high",
+      "category": "logic-error",
+      "title": "Coupon expiry check reversed",
+      "message": "The condition treats coupons that expire in the future as expired, so a valid coupon never gives a discount. This leads to incorrect billing.",
+      "reviewer": "style",
+      "confidence": 1.0
+    },
+    {
+      "path": "billing/invoices.py",
+      "line": 34,
+      "severity": "medium",
+      "category": "zero-division",
+      "title": "Division by zero on empty totals list",
+      "message": "When `totals` is empty, `len(totals)` is zero, causing a `ZeroDivisionError` and crashing the caller.",
+      "reviewer": "style",
+      "confidence": 0.99
+    },
+    {
+      "path": "billing/invoices.py",
+      "line": 38,
+      "severity": "medium",
+      "category": "off-by-one",
+      "title": "Pagination start index off by one",
+      "message": "Adding `+ 1` skips the first item of the requested page (or returns an empty page for page 0), producing incorrect pagination results.",
+      "reviewer": "style",
+      "confidence": 0.98
+    },
+    {
+      "path": "billing/invoices.py",
+      "line": 42,
+      "severity": "medium",
+      "category": "mutable-default",
+      "title": "Mutable default argument leads to shared state",
+      "message": "The function uses a mutable default argument (`groups = {}`), which is created once at import time and then shared across all calls. In a web context this can cause invoices from one request to be unintentionally added to the grouping dictionary of another request, leading to information leakage between users.",
+      "reviewer": "security+style",
+      "confidence": 1.0
+    }
+  ],
+  "score": {
+    "case": "payments_logic",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "coupon-expiry-inverted",
+      "average-divide-by-zero",
+      "pagination-off-by-one",
+      "mutable-default-groups"
+    ],
+    "missed": [],
+    "true_positives": 4,
+    "false_positives": 0,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [],
+    "kinds": {
+      "logic": [
+        4,
+        4
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 5471,
+    "llm_calls": 3,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 60.27
+  },
+  "repeat": 1
+}

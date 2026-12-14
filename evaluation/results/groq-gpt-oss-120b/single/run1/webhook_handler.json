@@ -1,0 +1,58 @@
+{
+  "case": "webhook_handler",
+  "mode": "single",
+  "findings": [
+    {
+      "path": "hooks/payments_webhook.py",
+      "line": 18,
+      "severity": "high",
+      "category": "auth-bypass",
+      "title": "Missing signature accepted",
+      "message": "When the X\u2011Signature header is absent the function returns True, allowing unauthenticated requests to pass the signature check and reach the webhook logic.",
+      "reviewer": "generalist",
+      "confidence": 0.96
+    },
+    {
+      "path": "hooks/payments_webhook.py",
+      "line": 38,
+      "severity": "high",
+      "category": "ssl-verification",
+      "title": "TLS verification disabled",
+      "message": "The request to the ledger service disables SSL certificate verification, exposing the call to man\u2011in\u2011the\u2011middle attacks and allowing data tampering.",
+      "reviewer": "generalist",
+      "confidence": 0.94
+    }
+  ],
+  "score": {
+    "case": "webhook_handler",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "missing-signature-accepted",
+      "tls-verify-disabled"
+    ],
+    "missed": [
+      "timing-unsafe-compare",
+      "payload-logged"
+    ],
+    "true_positives": 2,
+    "false_positives": 0,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [],
+    "kinds": {
+      "security": [
+        2,
+        4
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 2437,
+    "llm_calls": 2,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 18.35
+  },
+  "repeat": 1
+}

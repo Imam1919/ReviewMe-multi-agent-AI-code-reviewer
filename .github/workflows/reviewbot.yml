@@ -1,4 +1,8 @@
-# Runs reviewbot on every pull request and posts the review as comments.
+# Reviews one pull request with reviewbot and posts the result as comments.
+#
+# Now that the GitHub App reviews every PR automatically, this runs only when you start it:
+# Actions tab -> reviewbot -> Run workflow -> enter the PR number. Handy for trying a different
+# model, or reviewing a repo where the App isn't installed.
 #
 # Setup (repo Settings -> Secrets and variables -> Actions):
 #   secrets:   LLM_API_KEY   (e.g. your Groq or Gemini key)
@@ -6,22 +10,23 @@
 #              LLM_MODEL     (model id from your provider's console)
 # Until those are set, it runs in offline "mock" mode so you can see it working.
 #
-# Note: secrets are not passed to workflows triggered from forks, so on PRs from forks
-# this falls back to mock mode. That's GitHub's safety rule, not a bug.
 
 name: reviewbot
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Pull request number"
+        required: true
 
 permissions:
   contents: read
   pull-requests: write
 
 concurrency:
-  group: reviewbot-${{ github.event.pull_request.number }}
-  cancel-in-progress: true  # a new push cancels the review of the old commit
+  group: reviewbot-${{ inputs.pr }}
+  cancel-in-progress: true  # starting it again for the same PR cancels the older run
 
 jobs:
   review:
@@ -46,4 +51,4 @@ jobs:
             echo "No LLM configured - running in mock mode"
             export LLM_PROVIDER=mock
           fi
-          reviewbot review "${{ github.repository }}#${{ github.event.pull_request.number }}" --post
+          reviewbot review "${{ github.repository }}#${{ inputs.pr }}" --post

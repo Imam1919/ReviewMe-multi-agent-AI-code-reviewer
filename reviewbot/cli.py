@@ -26,6 +26,7 @@ from .config import LLMSettings, ReviewConfig, load_dotenv
 from .github_client import GitHubClient, parse_pr_ref
 from .llm import LLMError, make_llm
 from .pipeline import PipelineRun, run_review
+from .static_analysis import local_file_source
 
 console = Console()
 SEV_STYLE = {"critical": "bold white on red", "high": "bold red", "medium": "yellow", "low": "cyan"}
@@ -62,6 +63,7 @@ def print_run(run: PipelineRun, llm_label: str) -> None:
     console.print(
         f"\n[dim]raw findings {s['raw_findings']} → filtered {s['filtered_low_signal']}, "
         f"merged {s['duplicates_merged']} duplicates → {s['final_findings']} final · "
+        f"static hints {s.get('static_hints_attached', 0)} · "
         f"LLM calls {s['llm_calls']} ({s['llm_failures']} failed) · tokens ~{s['tokens']} · "
         f"{tm['total']:.1f}s[/]"
     )
@@ -110,8 +112,16 @@ async def _review(args) -> int:
         console.print("[yellow]The diff is empty - nothing to review.[/]")
         return 0
 
+    file_source = None
+    if not args.no_tools:
+        if args.diff_file:
+            file_source = local_file_source(".")  # files as they are in your checkout
+        elif pr and gh:
+            def file_source(path: str) -> str | None:  # files at the PR's head commit
+                return gh.get_file(pr, path, head_sha)
+
     with console.status("Agents reviewing..."):
-        run = await run_review(diff_text, config, llm, single=args.single)
+        run = await run_review(diff_text, config, llm, single=args.single, file_source=file_source)
 
     print_run(run, llm.label)
     body = render_markdown(run.result, run.analysis, run.mode)
@@ -213,6 +223,8 @@ def main(argv: list[str] | None = None) -> None:
     rv.add_argument("--diff-file", help="Review a diff file instead ('-' reads stdin)")
     rv.add_argument("--post", action="store_true", help="Post the review on the PR")
     rv.add_argument("--single", action="store_true", help="Use one generalist agent (baseline)")
+    rv.add_argument("--no-tools", action="store_true",
+                    help="Don't run static analysis (Ruff/Semgrep) before the AI review")
     rv.add_argument("--config", help="Path to a .reviewbot.yml (default: the PR's own, then ./)")
     rv.add_argument("--provider", help="Override LLM_PROVIDER (e.g. mock)")
     rv.add_argument("--json", help="Save full results as JSON (for evaluation)")

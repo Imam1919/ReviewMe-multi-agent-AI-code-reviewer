@@ -1,0 +1,87 @@
+{
+  "case": "payments_logic",
+  "mode": "multi",
+  "findings": [
+    {
+      "path": "billing/invoices.py",
+      "line": 27,
+      "severity": "high",
+      "category": "logic-error",
+      "title": "Coupon expiration check inverted",
+      "message": "The condition treats a coupon that expires in the future as invalid, so a valid coupon is never applied. This causes incorrect billing amounts.",
+      "reviewer": "style",
+      "confidence": 0.95
+    },
+    {
+      "path": "billing/invoices.py",
+      "line": 42,
+      "severity": "medium",
+      "category": "mutable-default-arg",
+      "title": "Mutable default argument causes cross\u2011call data leakage",
+      "message": "The function uses a mutable default value ({}). Calls that share the same process will accumulate groups across invocations, potentially exposing invoices from previous requests to later callers.",
+      "reviewer": "security+style",
+      "confidence": 1.0
+    },
+    {
+      "path": "billing/invoices.py",
+      "line": 34,
+      "severity": "medium",
+      "category": "edge-case",
+      "title": "ZeroDivisionError on empty totals",
+      "message": "When `totals` is an empty list, `len(totals)` is zero, raising a `ZeroDivisionError`. Callers expecting an average may crash.",
+      "reviewer": "style",
+      "confidence": 0.9
+    },
+    {
+      "path": "billing/invoices.py",
+      "line": 38,
+      "severity": "medium",
+      "category": "off-by-one",
+      "title": "Pagination start index off by one",
+      "message": "Adding `+ 1` skips the first record of the requested page (page 0 starts at index 1). This leads to missing invoices in every page.",
+      "reviewer": "style",
+      "confidence": 0.9
+    },
+    {
+      "path": "billing/invoices.py",
+      "line": 38,
+      "severity": "low",
+      "category": "negative-index-pagination",
+      "title": "Negative page number enables out\u2011of\u2011range slice",
+      "message": "If an attacker supplies a negative `page` value, the calculated `start` becomes negative, causing the slice to count from the end of the list and potentially expose invoices that should not be reachable via pagination.",
+      "reviewer": "security",
+      "confidence": 0.9
+    }
+  ],
+  "score": {
+    "case": "payments_logic",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "coupon-expiry-inverted",
+      "average-divide-by-zero",
+      "pagination-off-by-one",
+      "mutable-default-groups"
+    ],
+    "missed": [],
+    "true_positives": 4,
+    "false_positives": 0,
+    "duplicates": 1,
+    "acceptable": 0,
+    "false_positive_titles": [],
+    "kinds": {
+      "logic": [
+        4,
+        4
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 5766,
+    "llm_calls": 3,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 42.86
+  },
+  "repeat": 1
+}

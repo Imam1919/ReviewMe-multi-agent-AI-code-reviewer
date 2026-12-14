@@ -1,0 +1,58 @@
+{
+  "case": "flask_users",
+  "mode": "ruff",
+  "findings": [
+    {
+      "path": "app/users_api.py",
+      "line": 9,
+      "severity": "",
+      "category": "S105",
+      "title": "S105 Possible hardcoded password assigned to: \"JWT_SECRET\"",
+      "message": "Possible hardcoded password assigned to: \"JWT_SECRET\"",
+      "reviewer": "ruff",
+      "confidence": 1.0
+    },
+    {
+      "path": "app/users_api.py",
+      "line": 37,
+      "severity": "",
+      "category": "S608",
+      "title": "S608 Possible SQL injection vector through string-based query construction",
+      "message": "Possible SQL injection vector through string-based query construction",
+      "reviewer": "ruff",
+      "confidence": 1.0
+    }
+  ],
+  "score": {
+    "case": "flask_users",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "hardcoded-jwt-secret",
+      "sqli-user-search"
+    ],
+    "missed": [
+      "idor-get-order",
+      "missing-admin-check"
+    ],
+    "true_positives": 2,
+    "false_positives": 0,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [],
+    "kinds": {
+      "security": [
+        2,
+        4
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 0,
+    "llm_calls": 0,
+    "llm_failures": 0,
+    "model": "ruff",
+    "seconds": 0.16
+  },
+  "repeat": 1
+}

@@ -29,4 +29,6 @@ RUN useradd --create-home appuser
 USER appuser
 
 EXPOSE 8000
-CMD ["uvicorn", "reviewbot.server.api:app", "--host", "0.0.0.0", "--port", "8000"]
+# Apply database migrations, then start the server on $PORT (hosts like Render set it).
+# --proxy-headers: hosts terminate HTTPS in front of the container.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn reviewbot.server.api:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips '*'"]

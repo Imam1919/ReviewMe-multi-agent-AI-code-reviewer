@@ -7,6 +7,7 @@ API docs:      http://localhost:8000/docs
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import secrets
@@ -20,6 +21,7 @@ from sqlalchemy import func, select, text
 
 from . import auth as auth_routes
 from . import dashboard_api
+from .catchup import startup_catch_up
 from .db import Database, Review
 from .github_app import GitHubAppAuth
 from .jobs import JobContext
@@ -52,13 +54,16 @@ def create_app(
 
         auth = None
         q = queue
+        job_ctx: JobContext | None = getattr(q, "ctx", None)  # tests pass a queue with a ctx
+        if job_ctx is None:
+            auth = GitHubAppAuth(s.github_app_id, s.github_private_key)
+            job_ctx = JobContext(db=database, auth=auth, settings=s)
         if q is None:
             if s.queue_backend == "arq":
                 q = ArqQueue(s.redis_url)
             else:
-                auth = GitHubAppAuth(s.github_app_id, s.github_private_key)
-                q = InlineQueue(JobContext(db=database, auth=auth, settings=s))
-                log.warning("QUEUE_BACKEND=inline: reviews run inside the web process (dev only)")
+                q = InlineQueue(job_ctx)
+                log.info("QUEUE_BACKEND=inline: reviews run inside the web process (no Redis)")
 
         if not s.session_secret:
             s.session_secret = secrets.token_hex(32)
@@ -68,9 +73,18 @@ def create_app(
             log.warning("AUTH_MODE=dev: the dashboard has NO login. Never use this on a server.")
 
         app.state.settings, app.state.db, app.state.queue = s, database, q
+        app.state.job_ctx = job_ctx
         app.state.oauth = auth_routes.GitHubOAuth(s, transport=oauth_transport)
         _mount_dashboard(app, Path(s.dashboard_dir))
+        catch_up_task = None
+        if s.catch_up_on_startup:
+            # In the background, so the server answers health checks and webhooks right away
+            catch_up_task = asyncio.create_task(
+                startup_catch_up(job_ctx, q, requeue=isinstance(q, InlineQueue))
+            )
         yield
+        if catch_up_task and not catch_up_task.done():
+            catch_up_task.cancel()
         if hasattr(q, "close"):
             await q.close()
         if auth:
@@ -78,7 +92,7 @@ def create_app(
         if db is None:
             await database.dispose()
 
-    app = FastAPI(title="reviewbot", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="reviewbot", version="0.4.0", lifespan=lifespan)
     app.include_router(auth_routes.router)
     app.include_router(dashboard_api.router)
 

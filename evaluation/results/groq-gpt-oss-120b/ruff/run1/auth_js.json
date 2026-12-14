@@ -1,0 +1,36 @@
+{
+  "case": "auth_js",
+  "mode": "ruff",
+  "findings": [],
+  "score": {
+    "case": "auth_js",
+    "clean": false,
+    "bugs": 4,
+    "caught": [],
+    "missed": [
+      "reflected-xss",
+      "missing-await-bcrypt",
+      "insecure-reset-token",
+      "eval-user-input"
+    ],
+    "true_positives": 0,
+    "false_positives": 0,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [],
+    "kinds": {
+      "security": [
+        0,
+        4
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 0,
+    "llm_calls": 0,
+    "llm_failures": 0,
+    "model": "ruff",
+    "seconds": 0.01
+  },
+  "repeat": 1
+}

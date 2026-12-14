@@ -1,0 +1,87 @@
+{
+  "case": "auth_js",
+  "mode": "multi+tools",
+  "findings": [
+    {
+      "path": "src/auth.ts",
+      "line": 16,
+      "severity": "critical",
+      "category": "auth-bypass",
+      "title": "Missing await on bcrypt.compare leads to authentication bypass",
+      "message": "`bcrypt.compare` returns a Promise, but the code does not await it. The variable `ok` is therefore a Promise object, which is always truthy, causing the subsequent check `if (!ok)` to never trigger and allowing any password to be accepted.",
+      "reviewer": "security+style",
+      "confidence": 1.0
+    },
+    {
+      "path": "src/auth.ts",
+      "line": 9,
+      "severity": "high",
+      "category": "xss",
+      "title": "Reflected XSS via query parameter",
+      "message": "The `name` value comes directly from `req.query.name` and is interpolated into HTML without any escaping. An attacker can supply a malicious script in the `name` query parameter, which will be executed in the victim's browser.",
+      "reviewer": "security",
+      "confidence": 1.0
+    },
+    {
+      "path": "src/auth.ts",
+      "line": 33,
+      "severity": "high",
+      "category": "unsafe-eval",
+      "title": "Unsafe eval of user\u2011controlled data",
+      "message": "`req.body.preferences` is supplied by the client and is evaluated with `eval`, allowing an attacker to execute arbitrary JavaScript code on the server, leading to remote code execution.",
+      "reviewer": "security+style",
+      "confidence": 1.0
+    },
+    {
+      "path": "src/auth.ts",
+      "line": 25,
+      "severity": "medium",
+      "category": "insecure-random",
+      "title": "Predictable password\u2011reset token generation",
+      "message": "The reset token is derived from `Math.random()`, which is not cryptographically secure and can be guessed by an attacker, allowing token\u2011guessing attacks to reset user passwords.",
+      "reviewer": "security",
+      "confidence": 1.0
+    },
+    {
+      "path": "src/auth.ts",
+      "line": 40,
+      "severity": "low",
+      "category": "error-handling",
+      "title": "Uncaught fetch errors in sendResetEmail",
+      "message": "The `fetch` call is awaited without a try/catch block. If the request fails (network error, non\u20112xx response), the promise rejection propagates and can cause an unhandled rejection, breaking the request handler.",
+      "reviewer": "style",
+      "confidence": 0.9
+    }
+  ],
+  "score": {
+    "case": "auth_js",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "reflected-xss",
+      "missing-await-bcrypt",
+      "insecure-reset-token",
+      "eval-user-input"
+    ],
+    "missed": [],
+    "true_positives": 4,
+    "false_positives": 0,
+    "duplicates": 0,
+    "acceptable": 1,
+    "false_positive_titles": [],
+    "kinds": {
+      "security": [
+        4,
+        4
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 5655,
+    "llm_calls": 3,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 39.76
+  },
+  "repeat": 1
+}

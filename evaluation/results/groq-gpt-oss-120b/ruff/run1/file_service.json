@@ -1,0 +1,57 @@
+{
+  "case": "file_service",
+  "mode": "ruff",
+  "findings": [
+    {
+      "path": "app/files.py",
+      "line": 36,
+      "severity": "",
+      "category": "S602",
+      "title": "S602 `subprocess` call with `shell=True` identified, security issue",
+      "message": "`subprocess` call with `shell=True` identified, security issue",
+      "reviewer": "ruff",
+      "confidence": 1.0
+    },
+    {
+      "path": "app/files.py",
+      "line": 43,
+      "severity": "",
+      "category": "S506",
+      "title": "S506 Probable use of unsafe loader `Loader` with `yaml.load`. Allows instantiation of arbitrary objects. Consider `yaml.safe_load`.",
+      "message": "Probable use of unsafe loader `Loader` with `yaml.load`. Allows instantiation of arbitrary objects. Consider `yaml.safe_load`.",
+      "reviewer": "ruff",
+      "confidence": 1.0
+    }
+  ],
+  "score": {
+    "case": "file_service",
+    "clean": false,
+    "bugs": 3,
+    "caught": [
+      "command-injection-thumbnail",
+      "unsafe-yaml-load"
+    ],
+    "missed": [
+      "path-traversal-download"
+    ],
+    "true_positives": 2,
+    "false_positives": 0,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [],
+    "kinds": {
+      "security": [
+        2,
+        3
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 0,
+    "llm_calls": 0,
+    "llm_failures": 0,
+    "model": "ruff",
+    "seconds": 0.2
+  },
+  "repeat": 1
+}

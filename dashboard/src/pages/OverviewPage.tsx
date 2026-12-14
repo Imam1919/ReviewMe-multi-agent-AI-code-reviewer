@@ -1,10 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ReviewsPerDay, SeverityBreakdown, UsefulnessByReviewer } from '../components/Charts'
 import { Empty, ErrorState, Loading, StatusBadge } from '../components/ui'
 import { api, type Stats } from '../lib/api'
-import { compact, duration, percent, timeAgo } from '../lib/format'
+import { compact, duration, percent, plural, timeAgo } from '../lib/format'
+import { buttonQuiet } from '../lib/labels'
 
 export function StatStrip({ stats }: { stats: Stats }) {
   const posted = stats.reviews_by_status.done ?? 0
@@ -43,6 +44,37 @@ export function Section({ title, children, aside }: { title: string; children: R
   )
 }
 
+function CatchUpButton() {
+  const qc = useQueryClient()
+  const run = useMutation({
+    mutationFn: api.catchUp,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['repos'] })
+      qc.invalidateQueries({ queryKey: ['stats'] })
+      qc.invalidateQueries({ queryKey: ['reviews'] })
+    },
+  })
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-3">
+      <span role="status" aria-live="polite" className="text-sm text-pencil">
+        {run.isSuccess &&
+          (run.data.queued
+            ? `Queued ${plural(run.data.queued, 'review')}.`
+            : `Nothing missed in ${plural(run.data.pull_requests, 'open pull request')}.`)}
+        {run.isError && <span className="text-critical">{(run.error as Error).message}</span>}
+      </span>
+      <button
+        className={buttonQuiet}
+        onClick={() => run.mutate()}
+        disabled={run.isPending}
+        title="Reviews open pull requests whose latest commit hasn't been reviewed, for example because the server was asleep"
+      >
+        {run.isPending ? 'Checking GitHub…' : 'Check for missed pull requests'}
+      </button>
+    </div>
+  )
+}
+
 export function OverviewPage() {
   const repos = useQuery({ queryKey: ['repos'], queryFn: api.repos })
   const stats = useQuery({ queryKey: ['stats'], queryFn: () => api.stats() })
@@ -60,7 +92,7 @@ export function OverviewPage() {
         <StatStrip stats={stats.data} />
       </div>
 
-      <Section title="Repositories">
+      <Section title="Repositories" aside={<CatchUpButton />}>
         {repos.data.length === 0 ? (
           <Empty title="No repositories yet">
             Install your GitHub App on a repository (App settings, then Install App), and it will show

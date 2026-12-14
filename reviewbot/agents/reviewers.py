@@ -104,12 +104,24 @@ class ReviewerAgent:
     def __init__(self, llm: LLMClient):
         self.llm = llm
 
+    def hints_for(self, chunk: Chunk) -> list[str]:
+        return chunk.hints.get(self.name, [])
+
     def build_user_prompt(self, chunk: Chunk) -> str:
         kind = "test code" if is_test_path(chunk.path) else "application code"
-        return (
+        prompt = (
             f"FILE: {chunk.path}\nLANGUAGE: {chunk.language}\nKIND: {kind}\n\n"
             f"DIFF:\n{chunk.text}\n"
         )
+        hints = self.hints_for(chunk)
+        if hints:
+            prompt += (
+                "\nSTATIC ANALYSIS HINTS (from linters run on the whole file). They can be wrong "
+                "or irrelevant: report one only if it is a real problem in this code, in your own "
+                "words, and still look for problems the tools can't see.\n"
+                + "\n".join(hints) + "\n"
+            )
+        return prompt
 
     async def review_chunk(self, chunk: Chunk) -> list[Finding]:
         try:
@@ -181,6 +193,9 @@ class GeneralistReviewer(ReviewerAgent):
     system_prompt = """You are a senior software engineer reviewing a pull request.
 Report security problems, bugs, performance issues and maintainability problems.
 """  # deliberately minimal: the baseline the specialist team is compared against
+
+    def hints_for(self, chunk: Chunk) -> list[str]:
+        return [h for hs in chunk.hints.values() for h in hs]
 
 
 REVIEWERS = {"security": SecurityReviewer, "style": StyleReviewer}

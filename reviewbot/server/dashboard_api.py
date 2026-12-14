@@ -136,6 +136,13 @@ class Stats(BaseModel):
     per_day: list[DayCount]
 
 
+class CatchUpOut(BaseModel):
+    installations: int
+    repositories: int
+    pull_requests: int
+    queued: int
+
+
 class FeedbackIn(BaseModel):
     value: Literal[-1, 0, 1]
 
@@ -319,6 +326,19 @@ async def retry_review(review_id: int, request: Request,
     await request.app.state.queue.enqueue_review(review.id)
     repo = await s.get(Repository, review.repository_id)
     return _review_out(review, repo.full_name, 0)
+
+
+@router.post("/catch-up", response_model=CatchUpOut, dependencies=[Depends(require_csrf_header)])
+async def catch_up_now(request: Request, user: CurrentUser):
+    """Look for open pull requests with new commits that haven't been reviewed (for example
+    because the server was asleep when GitHub sent the webhook) and queue them."""
+    from .catchup import catch_up
+
+    stats = await catch_up(
+        request.app.state.job_ctx, request.app.state.queue,
+        installation_ids=None if user.all_access else list(user.installations),
+    )
+    return CatchUpOut(**stats)
 
 
 @router.post("/findings/{finding_id}/feedback", response_model=FindingOut,

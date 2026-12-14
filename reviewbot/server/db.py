@@ -160,10 +160,15 @@ class FindingRow(Base):
 
 class Database:
     def __init__(self, url: str, echo: bool = False):
-        kwargs = {}
+        from .settings import engine_options
+
+        url, connect_args = engine_options(url)
         if url.startswith("sqlite"):
-            kwargs["connect_args"] = {"check_same_thread": False}
-        self.engine: AsyncEngine = create_async_engine(url, echo=echo, **kwargs)
+            connect_args["check_same_thread"] = False
+        # pool_pre_ping: hosted databases close idle connections (Neon scales to zero)
+        self.engine: AsyncEngine = create_async_engine(
+            url, echo=echo, connect_args=connect_args, pool_pre_ping=True
+        )
         if url.startswith("sqlite"):
             # SQLite ignores ON DELETE CASCADE unless foreign keys are switched on
             @event.listens_for(self.engine.sync_engine, "connect")

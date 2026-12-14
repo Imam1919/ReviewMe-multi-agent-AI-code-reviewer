@@ -1,0 +1,134 @@
+{
+  "case": "orders_perf",
+  "mode": "multi+tools",
+  "findings": [
+    {
+      "path": "shop/reports.py",
+      "line": 29,
+      "severity": "high",
+      "category": "performance",
+      "title": "Blocking sleep in async function",
+      "message": "`time.sleep` blocks the event loop, preventing other coroutines from running while waiting.",
+      "reviewer": "style",
+      "confidence": 0.99
+    },
+    {
+      "path": "shop/reports.py",
+      "line": 41,
+      "severity": "high",
+      "category": "correctness",
+      "title": "Async function not awaited",
+      "message": "`refresh_cache` is async but is called without `await`, so its coroutine is never executed.",
+      "reviewer": "style",
+      "confidence": 0.98
+    },
+    {
+      "path": "shop/reports.py",
+      "line": 27,
+      "severity": "high",
+      "category": "correctness",
+      "title": "Missing order existence check",
+      "message": "If the order ID does not exist, `order` will be `None` and the subsequent attribute access raises an exception.",
+      "reviewer": "style",
+      "confidence": 0.96
+    },
+    {
+      "path": "shop/reports.py",
+      "line": 15,
+      "severity": "high",
+      "category": "correctness",
+      "title": "Assumes customer always exists",
+      "message": "When a customer record is missing, `customer` will be `None` and accessing `customer.name` raises an AttributeError.",
+      "reviewer": "style",
+      "confidence": 0.93
+    },
+    {
+      "path": "shop/reports.py",
+      "line": 14,
+      "severity": "medium",
+      "category": "performance",
+      "title": "N+1 query pattern",
+      "message": "Fetching each customer in a separate query creates an N+1 query pattern, which can degrade performance when many orders are processed.",
+      "reviewer": "style",
+      "confidence": 0.95
+    },
+    {
+      "path": "shop/reports.py",
+      "line": 20,
+      "severity": "medium",
+      "category": "performance",
+      "title": "Loads all orders into memory",
+      "message": "`big_spenders` retrieves every Order row and filters in Python, which is inefficient for large datasets.",
+      "reviewer": "style",
+      "confidence": 0.94
+    },
+    {
+      "path": "shop/reports.py",
+      "line": 37,
+      "severity": "medium",
+      "category": "logic",
+      "title": "Cache flush after setting values",
+      "message": "Calling `flush` after `set_many` likely clears the data that was just stored, making the cache update ineffective.",
+      "reviewer": "style",
+      "confidence": 0.85
+    },
+    {
+      "path": "shop/reports.py",
+      "line": 11,
+      "severity": "low",
+      "category": "correctness",
+      "title": "Empty IN clause",
+      "message": "If `order_ids` is empty, `Order.id.in_([])` may generate invalid SQL or return no rows, leading to unexpected behavior.",
+      "reviewer": "style",
+      "confidence": 0.9
+    },
+    {
+      "path": "shop/reports.py",
+      "line": 42,
+      "severity": "low",
+      "category": "logic",
+      "title": "Sending receipts with empty order list",
+      "message": "`send_receipts` is invoked with an empty list, so no receipts are sent; this is probably unintended.",
+      "reviewer": "style",
+      "confidence": 0.8
+    }
+  ],
+  "score": {
+    "case": "orders_perf",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "n-plus-one-customers",
+      "filter-in-python",
+      "blocking-sleep-in-async",
+      "missing-await-refresh"
+    ],
+    "missed": [],
+    "true_positives": 4,
+    "false_positives": 2,
+    "duplicates": 3,
+    "acceptable": 0,
+    "false_positive_titles": [
+      "shop/reports.py:11 Empty IN clause",
+      "shop/reports.py:37 Cache flush after setting values"
+    ],
+    "kinds": {
+      "performance": [
+        3,
+        3
+      ],
+      "logic": [
+        1,
+        1
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 6265,
+    "llm_calls": 3,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 22.11
+  },
+  "repeat": 1
+}

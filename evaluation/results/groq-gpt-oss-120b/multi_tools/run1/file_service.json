@@ -1,0 +1,88 @@
+{
+  "case": "file_service",
+  "mode": "multi+tools",
+  "findings": [
+    {
+      "path": "app/files.py",
+      "line": 36,
+      "severity": "critical",
+      "category": "command-injection",
+      "title": "Unsafe subprocess call with shell=True",
+      "message": "User\u2011controlled `source` (derived from the `name` parameter) and `width` are interpolated directly into a shell command with `shell=True`. An attacker can craft a filename containing shell metacharacters to execute arbitrary commands on the server.",
+      "reviewer": "security+style",
+      "confidence": 1.0
+    },
+    {
+      "path": "app/files.py",
+      "line": 16,
+      "severity": "high",
+      "category": "path-traversal",
+      "title": "Path traversal in file download",
+      "message": "The `name` query parameter is concatenated with the storage directory using `os.path.join` without validation. An attacker can supply values like `../../etc/passwd` to read arbitrary files outside the intended storage area.",
+      "reviewer": "security",
+      "confidence": 0.95
+    },
+    {
+      "path": "app/files.py",
+      "line": 43,
+      "severity": "high",
+      "category": "unsafe-deserialization",
+      "title": "Unsafe YAML loader",
+      "message": "Using `yaml.load` with the default `yaml.Loader` can deserialize arbitrary Python objects, leading to code execution if a malicious YAML file is uploaded.",
+      "reviewer": "security+style",
+      "confidence": 1.0
+    },
+    {
+      "path": "app/files.py",
+      "line": 27,
+      "severity": "medium",
+      "category": "filesystem",
+      "title": "Potential failure if storage directory does not exist",
+      "message": "When uploading a file the code writes directly to `target` without ensuring that the parent storage directory exists. If `STORAGE` has not been created, `target.write_bytes(data)` will raise a `FileNotFoundError` and the request will fail with a 500 error.",
+      "reviewer": "style",
+      "confidence": 0.95
+    },
+    {
+      "path": "app/files.py",
+      "line": 49,
+      "severity": "medium",
+      "category": "filesystem",
+      "title": "Missing handling for absent storage directory",
+      "message": "`list_files` iterates over `STORAGE.iterdir()` without checking whether the directory exists. If the storage path is missing, a `FileNotFoundError` propagates and crashes the endpoint.",
+      "reviewer": "style",
+      "confidence": 0.92
+    }
+  ],
+  "score": {
+    "case": "file_service",
+    "clean": false,
+    "bugs": 3,
+    "caught": [
+      "path-traversal-download",
+      "command-injection-thumbnail",
+      "unsafe-yaml-load"
+    ],
+    "missed": [],
+    "true_positives": 3,
+    "false_positives": 1,
+    "duplicates": 0,
+    "acceptable": 1,
+    "false_positive_titles": [
+      "app/files.py:49 Missing handling for absent storage directory"
+    ],
+    "kinds": {
+      "security": [
+        3,
+        3
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 6317,
+    "llm_calls": 3,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 38.66
+  },
+  "repeat": 1
+}

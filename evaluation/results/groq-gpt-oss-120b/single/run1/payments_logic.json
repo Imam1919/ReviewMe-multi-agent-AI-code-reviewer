@@ -1,0 +1,77 @@
+{
+  "case": "payments_logic",
+  "mode": "single",
+  "findings": [
+    {
+      "path": "billing/invoices.py",
+      "line": 27,
+      "severity": "medium",
+      "category": "logic-error",
+      "title": "Coupon expiration check inverted",
+      "message": "The condition `coupon.expires_on > today` returns the original amount when the coupon is still valid, meaning discounts are only applied after the coupon has expired. This reverses the intended business logic and can cause customers to be overcharged.",
+      "reviewer": "generalist",
+      "confidence": 0.96
+    },
+    {
+      "path": "billing/invoices.py",
+      "line": 34,
+      "severity": "medium",
+      "category": "zero-division",
+      "title": "Division by zero when totals list is empty",
+      "message": "If `totals` is an empty list, `len(totals)` is zero, causing a `ZeroDivisionError` at runtime.",
+      "reviewer": "generalist",
+      "confidence": 0.94
+    },
+    {
+      "path": "billing/invoices.py",
+      "line": 42,
+      "severity": "low",
+      "category": "mutable-default",
+      "title": "Mutable default argument leads to state leakage",
+      "message": "Using a mutable default (`{}`) causes the same dictionary to be reused across multiple calls, unintentionally accumulating results from previous invocations.",
+      "reviewer": "generalist",
+      "confidence": 0.95
+    },
+    {
+      "path": "billing/invoices.py",
+      "line": 38,
+      "severity": "low",
+      "category": "off-by-one",
+      "title": "Pagination offset skips first record",
+      "message": "Adding `+ 1` to the calculated start index causes the first invoice to be omitted on page 0 and shifts all pages by one item.",
+      "reviewer": "generalist",
+      "confidence": 0.92
+    }
+  ],
+  "score": {
+    "case": "payments_logic",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "coupon-expiry-inverted",
+      "average-divide-by-zero",
+      "pagination-off-by-one",
+      "mutable-default-groups"
+    ],
+    "missed": [],
+    "true_positives": 4,
+    "false_positives": 0,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [],
+    "kinds": {
+      "logic": [
+        4,
+        4
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 2873,
+    "llm_calls": 2,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 21.45
+  },
+  "repeat": 1
+}

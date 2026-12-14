@@ -1,0 +1,103 @@
+{
+  "case": "orders_perf",
+  "mode": "single",
+  "findings": [
+    {
+      "path": "shop/reports.py",
+      "line": 41,
+      "severity": "high",
+      "category": "bug",
+      "title": "Missing await for async function",
+      "message": "`refresh_cache` is defined as async but is called without `await`, so the coroutine is never executed and the cache is not refreshed.",
+      "reviewer": "generalist",
+      "confidence": 0.98
+    },
+    {
+      "path": "shop/reports.py",
+      "line": 27,
+      "severity": "high",
+      "category": "bug",
+      "title": "Unchecked None result from DB lookup",
+      "message": "If an invalid `order_id` is supplied, `session.get` returns `None`; the subsequent access to `order.customer_email` will raise an `AttributeError` and abort the job.",
+      "reviewer": "generalist",
+      "confidence": 0.93
+    },
+    {
+      "path": "shop/reports.py",
+      "line": 29,
+      "severity": "medium",
+      "category": "performance",
+      "title": "Blocking sleep in async function",
+      "message": "Calling the blocking `time.sleep` inside an async coroutine blocks the event loop, preventing other async tasks from running during the sleep period.",
+      "reviewer": "generalist",
+      "confidence": 0.96
+    },
+    {
+      "path": "shop/reports.py",
+      "line": 14,
+      "severity": "medium",
+      "category": "performance",
+      "title": "N+1 query pattern",
+      "message": "Fetching each Customer in a separate query inside the loop causes an N+1 query problem, leading to many round\u2011trips to the database and degraded performance.",
+      "reviewer": "generalist",
+      "confidence": 0.95
+    },
+    {
+      "path": "shop/reports.py",
+      "line": 20,
+      "severity": "medium",
+      "category": "performance",
+      "title": "Inefficient in\u2011memory filtering",
+      "message": "The function loads all Order rows into memory and then filters them in Python, which can consume large amounts of RAM and be slow for big tables.",
+      "reviewer": "generalist",
+      "confidence": 0.94
+    },
+    {
+      "path": "shop/reports.py",
+      "line": 37,
+      "severity": "low",
+      "category": "logic",
+      "title": "Potential cache clearing after population",
+      "message": "Calling `cache.flush()` immediately after `cache.set_many` likely removes the entries that were just added, making the cache update ineffective.",
+      "reviewer": "generalist",
+      "confidence": 0.75
+    }
+  ],
+  "score": {
+    "case": "orders_perf",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "n-plus-one-customers",
+      "filter-in-python",
+      "blocking-sleep-in-async",
+      "missing-await-refresh"
+    ],
+    "missed": [],
+    "true_positives": 4,
+    "false_positives": 1,
+    "duplicates": 1,
+    "acceptable": 0,
+    "false_positive_titles": [
+      "shop/reports.py:37 Potential cache clearing after population"
+    ],
+    "kinds": {
+      "performance": [
+        3,
+        3
+      ],
+      "logic": [
+        1,
+        1
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 3430,
+    "llm_calls": 2,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 26.01
+  },
+  "repeat": 1
+}

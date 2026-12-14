@@ -1,0 +1,48 @@
+{
+  "case": "payments_logic",
+  "mode": "ruff",
+  "findings": [
+    {
+      "path": "billing/invoices.py",
+      "line": 42,
+      "severity": "",
+      "category": "B006",
+      "title": "B006 Do not use mutable data structures for parameter defaults",
+      "message": "Do not use mutable data structures for parameter defaults",
+      "reviewer": "ruff",
+      "confidence": 1.0
+    }
+  ],
+  "score": {
+    "case": "payments_logic",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "mutable-default-groups"
+    ],
+    "missed": [
+      "coupon-expiry-inverted",
+      "average-divide-by-zero",
+      "pagination-off-by-one"
+    ],
+    "true_positives": 1,
+    "false_positives": 0,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [],
+    "kinds": {
+      "logic": [
+        1,
+        4
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 0,
+    "llm_calls": 0,
+    "llm_failures": 0,
+    "model": "ruff",
+    "seconds": 0.16
+  },
+  "repeat": 1
+}

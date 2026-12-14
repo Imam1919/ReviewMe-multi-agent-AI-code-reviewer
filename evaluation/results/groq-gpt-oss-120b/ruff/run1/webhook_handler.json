@@ -1,0 +1,48 @@
+{
+  "case": "webhook_handler",
+  "mode": "ruff",
+  "findings": [
+    {
+      "path": "hooks/payments_webhook.py",
+      "line": 38,
+      "severity": "",
+      "category": "S501",
+      "title": "S501 Probable use of `requests` call with `verify=False` disabling SSL certificate checks",
+      "message": "Probable use of `requests` call with `verify=False` disabling SSL certificate checks",
+      "reviewer": "ruff",
+      "confidence": 1.0
+    }
+  ],
+  "score": {
+    "case": "webhook_handler",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "tls-verify-disabled"
+    ],
+    "missed": [
+      "missing-signature-accepted",
+      "timing-unsafe-compare",
+      "payload-logged"
+    ],
+    "true_positives": 1,
+    "false_positives": 0,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [],
+    "kinds": {
+      "security": [
+        1,
+        4
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 0,
+    "llm_calls": 0,
+    "llm_failures": 0,
+    "model": "ruff",
+    "seconds": 0.17
+  },
+  "repeat": 1
+}

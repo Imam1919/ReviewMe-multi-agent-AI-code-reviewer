@@ -1,0 +1,50 @@
+{
+  "case": "clean_settings",
+  "mode": "single",
+  "findings": [
+    {
+      "path": "core/repository.py",
+      "line": 33,
+      "severity": "high",
+      "category": "bug",
+      "title": "Incorrect use of await with synchronous delete",
+      "message": "`AsyncSession.delete` is a synchronous method; awaiting it raises a `TypeError` at runtime, preventing note deletion from succeeding.",
+      "reviewer": "generalist",
+      "confidence": 0.98
+    },
+    {
+      "path": "core/repository.py",
+      "line": 19,
+      "severity": "low",
+      "category": "input-validation",
+      "title": "Unvalidated pagination parameter",
+      "message": "The `page` argument is used directly to compute the SQL OFFSET. Supplying a negative value results in a negative offset, which can cause unexpected query results or raise a database error.",
+      "reviewer": "generalist",
+      "confidence": 0.95
+    }
+  ],
+  "score": {
+    "case": "clean_settings",
+    "clean": true,
+    "bugs": 0,
+    "caught": [],
+    "missed": [],
+    "true_positives": 0,
+    "false_positives": 2,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [
+      "core/repository.py:19 Unvalidated pagination parameter",
+      "core/repository.py:33 Incorrect use of await with synchronous delete"
+    ],
+    "kinds": {}
+  },
+  "usage": {
+    "tokens": 6802,
+    "llm_calls": 4,
+    "llm_failures": 1,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 37.84
+  },
+  "repeat": 1
+}

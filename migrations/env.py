@@ -8,13 +8,14 @@ from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from reviewbot.server.db import Base
-from reviewbot.server.settings import ServerSettings
+from reviewbot.server.settings import ServerSettings, engine_options
 
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-config.set_main_option("sqlalchemy.url", ServerSettings.from_env().database_url)
+DB_URL, CONNECT_ARGS = engine_options(ServerSettings.from_env().database_url)
+config.set_main_option("sqlalchemy.url", DB_URL.replace("%", "%%"))  # % is special in .ini
 target_metadata = Base.metadata
 
 
@@ -45,6 +46,7 @@ async def run_async_migrations() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args=CONNECT_ARGS,
     )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)

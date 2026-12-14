@@ -18,6 +18,34 @@ def normalize_database_url(url: str) -> str:
     return url
 
 
+def engine_options(url: str) -> tuple[str, dict]:
+    """Make hosted-Postgres URLs work with asyncpg. Returns (url, connect_args).
+
+    Neon (and others) hand out URLs ending in ?sslmode=require&channel_binding=require.
+    asyncpg rejects both as unknown keyword arguments, so they're removed here and TLS is
+    turned on the asyncpg way - with full certificate checking, which is stricter than
+    sslmode=require. Pooled hosts (PgBouncer, e.g. "-pooler" in a Neon hostname) can't
+    use prepared-statement caches, so those are switched off.
+    """
+    if not url.startswith("postgresql+asyncpg://"):
+        return url, {}
+    import ssl
+
+    from sqlalchemy.engine import make_url
+
+    u = make_url(url)
+    query = dict(u.query)
+    sslmode = str(query.pop("sslmode", "") or "").lower()
+    query.pop("channel_binding", None)
+    connect_args: dict = {}
+    if sslmode and sslmode not in ("disable", "allow", "prefer"):
+        connect_args["ssl"] = ssl.create_default_context()
+    if "-pooler" in (u.host or ""):
+        connect_args["statement_cache_size"] = 0
+        query["prepared_statement_cache_size"] = "0"
+    return u.set(query=query).render_as_string(hide_password=False), connect_args
+
+
 def redact_url(url: str) -> str:
     """Hide the password in a database/redis URL before printing or logging it."""
     try:
@@ -57,6 +85,8 @@ class ServerSettings:
     dashboard_dir: str = "dashboard/dist"
     after_login_url: str = "/"  # e.g. http://localhost:5173/ while running the Vite dev server
     github_web_url: str = "https://github.com"
+    # Look for missed pull requests / unfinished reviews at startup (see catchup.py)
+    catch_up_on_startup: bool = False
 
     @property
     def secure_cookies(self) -> bool:
@@ -91,6 +121,7 @@ class ServerSettings:
             dashboard_dir=os.getenv("DASHBOARD_DIR") or "dashboard/dist",
             after_login_url=os.getenv("AFTER_LOGIN_URL") or "/",
             github_web_url=(os.getenv("GITHUB_WEB_URL") or "https://github.com").rstrip("/"),
+            catch_up_on_startup=os.getenv("CATCH_UP_ON_STARTUP", "true").lower() in ("1", "true"),
         )
 
     def missing_dashboard_settings(self) -> list[str]:

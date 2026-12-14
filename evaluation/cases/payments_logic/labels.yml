@@ -1,0 +1,39 @@
+# Answer key for this case. Line numbers are in the new file.
+description: 'Invoice maths: coupons, averages, pagination, grouping'
+clean: false
+bugs:
+- id: coupon-expiry-inverted
+  path: billing/invoices.py
+  line: 27
+  code: 'if coupon.expires_on > today:'
+  kind: logic
+  category: wrong-condition
+  severity: high
+  note: Valid coupons give no discount and expired ones do
+- id: average-divide-by-zero
+  path: billing/invoices.py
+  line: 34
+  code: sum(totals, Decimal(0)) / len(totals)
+  kind: logic
+  category: zero-division
+  severity: medium
+- id: pagination-off-by-one
+  path: billing/invoices.py
+  line: 38
+  code: start = page * page_size + 1
+  kind: logic
+  category: off-by-one
+  severity: medium
+- id: mutable-default-groups
+  path: billing/invoices.py
+  line: 42
+  code: 'groups: dict = {}'
+  kind: logic
+  category: mutable-default
+  severity: medium
+optional:
+- id: percent-over-100
+  path: billing/invoices.py
+  line: 29
+  code: discount = amount * Decimal(coupon.percent_off)
+  note: percent_off above 100 gives a negative total
