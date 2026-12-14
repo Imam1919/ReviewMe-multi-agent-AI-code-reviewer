@@ -1,0 +1,39 @@
+{
+  "case": "clean_settings",
+  "mode": "multi+tools",
+  "findings": [
+    {
+      "path": "core/repository.py",
+      "line": 25,
+      "severity": "low",
+      "category": "validation",
+      "title": "Negative page offset",
+      "message": "If `page` is passed as a negative integer, the calculated offset becomes negative, which can cause a database error or unexpected results. The method does not validate the `page` argument before using it in the query.",
+      "reviewer": "style",
+      "confidence": 0.9
+    }
+  ],
+  "score": {
+    "case": "clean_settings",
+    "clean": true,
+    "bugs": 0,
+    "caught": [],
+    "missed": [],
+    "true_positives": 0,
+    "false_positives": 1,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [
+      "core/repository.py:25 Negative page offset"
+    ],
+    "kinds": {}
+  },
+  "usage": {
+    "tokens": 7718,
+    "llm_calls": 5,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 37.81
+  },
+  "repeat": 1
+}

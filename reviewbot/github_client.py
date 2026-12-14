@@ -108,6 +108,28 @@ class GitHubClient:
             return None
         return self._check(r).text
 
+    def list_installation_repos(self, limit: int = 300) -> list[dict]:
+        """Repos the current installation token can access (GitHub App tokens only)."""
+        repos: list[dict] = []
+        page = 1
+        while len(repos) < limit:
+            r = self._check(self._client.get("/installation/repositories",
+                                             params={"per_page": 100, "page": page}))
+            batch = r.json().get("repositories", [])
+            repos += batch
+            if len(batch) < 100:
+                break
+            page += 1
+        return repos[:limit]
+
+    def list_open_pulls(self, owner: str, repo: str, limit: int = 50) -> list[dict]:
+        """Open PRs, most recently updated first."""
+        r = self._client.get(
+            f"/repos/{owner}/{repo}/pulls",
+            params={"state": "open", "sort": "updated", "direction": "desc", "per_page": limit},
+        )
+        return self._check(r).json()
+
     def post_review(self, pr: PRRef, commit_sha: str, result: ReviewResult, body: str) -> dict:
         """Post one review: a summary body plus inline comments on exact lines."""
         comments = [

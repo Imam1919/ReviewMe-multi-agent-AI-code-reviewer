@@ -1,0 +1,5 @@
+# Answer key for this case. Line numbers are in the new file.
+description: Settings from env vars, async repository with correct SQL, delete and cancellation handling
+clean: true
+bugs: []
+optional: []

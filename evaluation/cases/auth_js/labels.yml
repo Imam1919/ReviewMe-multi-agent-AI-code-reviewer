@@ -1,0 +1,49 @@
+# Answer key for this case. Line numbers are in the new file.
+description: Express auth routes (TypeScript)
+clean: false
+bugs:
+- id: reflected-xss
+  path: src/auth.ts
+  line: 9
+  code: res.send(`<h1>Welcome back, ${name}!</h1>`)
+  kind: security
+  category: xss
+  severity: high
+- id: missing-await-bcrypt
+  path: src/auth.ts
+  line: 16
+  code: const ok = bcrypt.compare(password, user.passwordHash)
+  kind: security
+  category: authentication-bypass
+  severity: critical
+  note: A Promise is always truthy, so any password logs in
+- id: insecure-reset-token
+  path: src/auth.ts
+  line: 25
+  code: const token = Math.random().toString(36).slice(2)
+  kind: security
+  category: insecure-randomness
+  severity: high
+- id: eval-user-input
+  path: src/auth.ts
+  line: 33
+  code: const prefs = eval(
+  kind: security
+  category: code-injection
+  severity: critical
+optional:
+- id: session-fixation
+  path: src/auth.ts
+  line: 18
+  code: req.session.userId = user.id
+  note: Session id not regenerated on login
+- id: query-array
+  path: src/auth.ts
+  line: 8
+  code: const name = req.query.name
+  note: req.query.name may be an array
+- id: mail-errors-ignored
+  path: src/auth.ts
+  line: 40
+  code: await fetch('https://mailer.internal/send'
+  note: Mailer response status not checked

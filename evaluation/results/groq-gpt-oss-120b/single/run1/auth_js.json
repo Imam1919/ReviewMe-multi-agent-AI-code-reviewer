@@ -1,0 +1,77 @@
+{
+  "case": "auth_js",
+  "mode": "single",
+  "findings": [
+    {
+      "path": "src/auth.ts",
+      "line": 16,
+      "severity": "critical",
+      "category": "auth-bypass",
+      "title": "Missing await on bcrypt.compare",
+      "message": "`bcrypt.compare` returns a Promise. Without `await`, `ok` is a Promise object that is always truthy, so the password check never fails and any password is accepted.",
+      "reviewer": "generalist",
+      "confidence": 1.0
+    },
+    {
+      "path": "src/auth.ts",
+      "line": 33,
+      "severity": "high",
+      "category": "insecure-eval",
+      "title": "Use of eval on user\u2011controlled input",
+      "message": "`req.body.preferences` is supplied by the client and is executed via `eval`, allowing an attacker to run arbitrary JavaScript on the server, leading to remote code execution.",
+      "reviewer": "generalist",
+      "confidence": 0.99
+    },
+    {
+      "path": "src/auth.ts",
+      "line": 9,
+      "severity": "high",
+      "category": "xss",
+      "title": "Reflected XSS via query parameter",
+      "message": "The `name` value comes directly from `req.query.name`, which is user\u2011controlled, and is interpolated into an HTML response without any escaping. An attacker can inject arbitrary HTML/JavaScript, leading to reflected XSS.",
+      "reviewer": "generalist",
+      "confidence": 0.98
+    },
+    {
+      "path": "src/auth.ts",
+      "line": 25,
+      "severity": "medium",
+      "category": "weak-token-generation",
+      "title": "Insecure password\u2011reset token generation",
+      "message": "`Math.random()` is not cryptographically secure, making reset tokens predictable and vulnerable to token\u2011guessing attacks.",
+      "reviewer": "generalist",
+      "confidence": 0.95
+    }
+  ],
+  "score": {
+    "case": "auth_js",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "reflected-xss",
+      "missing-await-bcrypt",
+      "insecure-reset-token",
+      "eval-user-input"
+    ],
+    "missed": [],
+    "true_positives": 4,
+    "false_positives": 0,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [],
+    "kinds": {
+      "security": [
+        4,
+        4
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 2968,
+    "llm_calls": 2,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 5.51
+  },
+  "repeat": 1
+}

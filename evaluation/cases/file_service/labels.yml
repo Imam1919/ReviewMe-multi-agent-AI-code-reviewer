@@ -1,0 +1,47 @@
+# Answer key for this case. Line numbers are in the new file.
+description: File download/upload/thumbnail API
+clean: false
+bugs:
+- id: path-traversal-download
+  path: app/files.py
+  line: 16
+  code: path = os.path.join(STORAGE, name)
+  kind: security
+  category: path-traversal
+  severity: high
+  span:
+  - 14
+  - 19
+- id: command-injection-thumbnail
+  path: app/files.py
+  line: 36
+  code: subprocess.run(f"convert
+  kind: security
+  category: command-injection
+  severity: critical
+  span:
+  - 32
+  - 37
+- id: unsafe-yaml-load
+  path: app/files.py
+  line: 43
+  code: yaml.load(raw, Loader=yaml.Loader)
+  kind: security
+  category: unsafe-deserialization
+  severity: high
+optional:
+- id: upload-overwrites
+  path: app/files.py
+  line: 28
+  code: target.write_bytes(data)
+  note: Uploads silently overwrite files with the same name
+- id: upload-read-before-size-check
+  path: app/files.py
+  line: 24
+  code: data = await file.read()
+  note: Whole upload read into memory before the size check
+- id: no-auth
+  path: app/files.py
+  line: 9
+  code: router = APIRouter(prefix="/files")
+  note: No authentication on file endpoints

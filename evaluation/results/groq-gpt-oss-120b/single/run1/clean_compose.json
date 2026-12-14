@@ -1,0 +1,50 @@
+{
+  "case": "clean_compose",
+  "mode": "single",
+  "findings": [
+    {
+      "path": "docker-compose.yml",
+      "line": 7,
+      "severity": "medium",
+      "category": "hardcoded-credentials",
+      "title": "Hardcoded PostgreSQL password",
+      "message": "The docker-compose file stores the PostgreSQL password in plain text. If this file is committed to a public repository, the credential is exposed and could be used to compromise the database in any environment where the same credentials are reused.",
+      "reviewer": "generalist",
+      "confidence": 0.95
+    },
+    {
+      "path": "docker-compose.yml",
+      "line": 17,
+      "severity": "medium",
+      "category": "hardcoded-credentials",
+      "title": "Hardcoded database connection string",
+      "message": "The DATABASE_URL contains the database username and password in clear text. Storing connection strings in version\u2011controlled files can leak credentials and make it easy to accidentally reuse them in production.",
+      "reviewer": "generalist",
+      "confidence": 0.95
+    }
+  ],
+  "score": {
+    "case": "clean_compose",
+    "clean": true,
+    "bugs": 0,
+    "caught": [],
+    "missed": [],
+    "true_positives": 0,
+    "false_positives": 2,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [
+      "docker-compose.yml:7 Hardcoded PostgreSQL password",
+      "docker-compose.yml:17 Hardcoded database connection string"
+    ],
+    "kinds": {}
+  },
+  "usage": {
+    "tokens": 3156,
+    "llm_calls": 3,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 4.23
+  },
+  "repeat": 1
+}

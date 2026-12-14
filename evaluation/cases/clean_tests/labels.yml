@@ -1,0 +1,5 @@
+# Answer key for this case. Line numbers are in the new file.
+description: Tests with fake secrets and asserts
+clean: true
+bugs: []
+optional: []

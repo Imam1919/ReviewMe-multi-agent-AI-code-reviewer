@@ -122,6 +122,28 @@ async def _on_installation_repositories(session: AsyncSession, payload: dict) ->
     }
 
 
+async def create_review(db: Database, repo_id: int, pr: dict, delivery_id: str | None) -> int | None:
+    """Insert a queued review for this PR's head commit. Returns its id, or None if this
+    commit already has one (the unique constraint makes this safe under any race)."""
+    async with db.session() as session:
+        review = Review(
+            repository_id=repo_id,
+            pr_number=pr["number"],
+            head_sha=pr["head"]["sha"],
+            pr_title=(pr.get("title") or "")[:500],
+            pr_author=(pr.get("user") or {}).get("login", ""),
+            delivery_id=delivery_id,
+            status=ReviewStatus.QUEUED,
+        )
+        session.add(review)
+        try:
+            await session.commit()
+        except IntegrityError:
+            await session.rollback()
+            return None
+        return review.id
+
+
 async def _on_pull_request(
     db: Database, payload: dict, delivery_id: str | None, queue: JobQueue
 ) -> dict:
@@ -145,26 +167,14 @@ async def _on_pull_request(
         if not repo.enabled:
             await session.commit()
             return {"status": "ignored", "reason": "repository disabled"}
+        await session.commit()
+        repo_id = repo.id
 
-        review = Review(
-            repository_id=repo.id,
-            pr_number=pr["number"],
-            head_sha=pr["head"]["sha"],
-            pr_title=(pr.get("title") or "")[:500],
-            pr_author=(pr.get("user") or {}).get("login", ""),
-            delivery_id=delivery_id,
-            status=ReviewStatus.QUEUED,
-        )
-        session.add(review)
-        try:
-            await session.commit()
-        except IntegrityError:
-            # Same repo + PR + commit already has a review: duplicate delivery or a
-            # re-opened PR with no new commits. Idempotent: do nothing.
-            await session.rollback()
-            return {"status": "duplicate", "reason": "commit already reviewed or queued"}
-        review_id = review.id
-
+    review_id = await create_review(db, repo_id, pr, delivery_id)
+    if review_id is None:
+        # Same repo + PR + commit already has a review: duplicate delivery or a
+        # re-opened PR with no new commits. Idempotent: do nothing.
+        return {"status": "duplicate", "reason": "commit already reviewed or queued"}
     await queue.enqueue_review(review_id)
     log.info("Queued review %s for %s#%s @ %s", review_id, payload["repository"]["full_name"],
              pr["number"], pr["head"]["sha"][:7])

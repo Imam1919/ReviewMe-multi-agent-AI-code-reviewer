@@ -24,7 +24,8 @@ class Usage:
     calls: int = 0
     prompt_tokens: int = 0
     completion_tokens: int = 0
-    failures: int = 0
+    failures: int = 0  # calls that failed for good (the reviewer lost that chunk)
+    repairs: int = 0  # replies that weren't valid JSON but were fixed by asking again
     by_role: dict = field(default_factory=dict)
 
     def add(self, role: str, prompt: int, completion: int) -> None:
@@ -116,7 +117,7 @@ class OpenAICompatibleLLM(LLMClient):
             return extract_json(text)
         except LLMError:
             # One repair attempt: show the model its output and ask for JSON only.
-            self.usage.failures += 1
+            self.usage.repairs += 1
             repair = (
                 user
                 + "\n\nYour previous reply was not valid JSON:\n"

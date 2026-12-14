@@ -1,0 +1,94 @@
+[
+  {
+    "mode": "ruff",
+    "runs": 1,
+    "bugs": 23,
+    "caught": 7.0,
+    "recall": 0.30434782608695654,
+    "precision": 1.0,
+    "false_positives": 0.0,
+    "false_positives_clean": 0.0,
+    "acceptable": 0.0,
+    "duplicates": 0.0,
+    "tokens": 0.0,
+    "llm_calls": 0.0,
+    "seconds": 1.27,
+    "recall_by_kind": {
+      "logic": 0.2,
+      "performance": 0.3333333333333333,
+      "security": 0.3333333333333333
+    },
+    "recall_min": 0.30434782608695654,
+    "recall_max": 0.30434782608695654,
+    "incomplete": 0
+  },
+  {
+    "mode": "single",
+    "runs": 1,
+    "bugs": 23,
+    "caught": 21.0,
+    "recall": 0.9130434782608695,
+    "precision": 0.8076923076923077,
+    "false_positives": 5.0,
+    "false_positives_clean": 4.0,
+    "acceptable": 1.0,
+    "duplicates": 1.0,
+    "tokens": 29932.0,
+    "llm_calls": 20.0,
+    "seconds": 179.08,
+    "recall_by_kind": {
+      "logic": 1.0,
+      "performance": 1.0,
+      "security": 0.8666666666666667
+    },
+    "recall_min": 0.9130434782608695,
+    "recall_max": 0.9130434782608695,
+    "incomplete": 1
+  },
+  {
+    "mode": "multi",
+    "runs": 1,
+    "bugs": 23,
+    "caught": 22.0,
+    "recall": 0.9565217391304348,
+    "precision": 0.7857142857142857,
+    "false_positives": 6.0,
+    "false_positives_clean": 4.0,
+    "acceptable": 2.0,
+    "duplicates": 7.0,
+    "tokens": 48882.0,
+    "llm_calls": 28.0,
+    "seconds": 337.12,
+    "recall_by_kind": {
+      "logic": 1.0,
+      "performance": 1.0,
+      "security": 0.9333333333333333
+    },
+    "recall_min": 0.9565217391304348,
+    "recall_max": 0.9565217391304348,
+    "incomplete": 0
+  },
+  {
+    "mode": "multi+tools",
+    "runs": 1,
+    "bugs": 23,
+    "caught": 22.0,
+    "recall": 0.9565217391304348,
+    "precision": 0.8148148148148148,
+    "false_positives": 5.0,
+    "false_positives_clean": 1.0,
+    "acceptable": 3.0,
+    "duplicates": 7.0,
+    "tokens": 49257.0,
+    "llm_calls": 27.0,
+    "seconds": 330.82,
+    "recall_by_kind": {
+      "logic": 1.0,
+      "performance": 1.0,
+      "security": 0.9333333333333333
+    },
+    "recall_min": 0.9565217391304348,
+    "recall_max": 0.9565217391304348,
+    "incomplete": 0
+  }
+]

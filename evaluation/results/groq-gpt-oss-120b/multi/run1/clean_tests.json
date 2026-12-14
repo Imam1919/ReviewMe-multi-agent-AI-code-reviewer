@@ -1,0 +1,26 @@
+{
+  "case": "clean_tests",
+  "mode": "multi",
+  "findings": [],
+  "score": {
+    "case": "clean_tests",
+    "clean": true,
+    "bugs": 0,
+    "caught": [],
+    "missed": [],
+    "true_positives": 0,
+    "false_positives": 0,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [],
+    "kinds": {}
+  },
+  "usage": {
+    "tokens": 2974,
+    "llm_calls": 2,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 22.24
+  },
+  "repeat": 1
+}

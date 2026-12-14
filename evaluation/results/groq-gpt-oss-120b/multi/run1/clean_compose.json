@@ -1,0 +1,50 @@
+{
+  "case": "clean_compose",
+  "mode": "multi",
+  "findings": [
+    {
+      "path": "docker-compose.yml",
+      "line": 6,
+      "severity": "medium",
+      "category": "hardcoded-secret",
+      "title": "Hardcoded PostgreSQL user",
+      "message": "The docker\u2011compose file contains a plaintext PostgreSQL username. If this file is used in a non\u2011development environment the credentials could be exposed and allow unauthorized database access.",
+      "reviewer": "security",
+      "confidence": 0.95
+    },
+    {
+      "path": "docker-compose.yml",
+      "line": 17,
+      "severity": "medium",
+      "category": "hardcoded-secret",
+      "title": "Hardcoded database connection string with credentials",
+      "message": "The connection URL embeds the database username and password in clear text, exposing credentials in source control and logs.",
+      "reviewer": "security",
+      "confidence": 0.95
+    }
+  ],
+  "score": {
+    "case": "clean_compose",
+    "clean": true,
+    "bugs": 0,
+    "caught": [],
+    "missed": [],
+    "true_positives": 0,
+    "false_positives": 2,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [
+      "docker-compose.yml:6 Hardcoded PostgreSQL user",
+      "docker-compose.yml:17 Hardcoded database connection string with credentials"
+    ],
+    "kinds": {}
+  },
+  "usage": {
+    "tokens": 3436,
+    "llm_calls": 3,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 25.91
+  },
+  "repeat": 1
+}

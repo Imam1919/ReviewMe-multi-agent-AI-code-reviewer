@@ -1,0 +1,5 @@
+# Answer key for this case. Line numbers are in the new file.
+description: Local-development docker-compose and .env.example
+clean: true
+bugs: []
+optional: []

@@ -104,6 +104,13 @@ export interface Stats {
   per_day: { date: string; reviews: number; findings: number }[]
 }
 
+export interface CatchUpResult {
+  installations: number
+  repositories: number
+  pull_requests: number
+  queued: number
+}
+
 export class ApiError extends Error {
   status: number
   constructor(status: number, message: string) {
@@ -160,6 +167,7 @@ export const api = {
   saveSettings: (repoId: number, body: { enabled?: boolean; settings?: Partial<ReviewSettings> }) =>
     request<RepoDetail>(`/api/repos/${repoId}/settings`, { method: 'PUT', body: JSON.stringify(body) }),
   retry: (reviewId: number) => request<Review>(`/api/reviews/${reviewId}/retry`, { method: 'POST' }),
+  catchUp: () => request<CatchUpResult>('/api/catch-up', { method: 'POST' }),
   logout: () =>
     fetch('/auth/logout', {
       method: 'POST',

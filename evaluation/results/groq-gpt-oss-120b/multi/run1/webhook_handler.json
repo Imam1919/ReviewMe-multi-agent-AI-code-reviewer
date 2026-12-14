@@ -1,0 +1,88 @@
+{
+  "case": "webhook_handler",
+  "mode": "multi",
+  "findings": [
+    {
+      "path": "hooks/payments_webhook.py",
+      "line": 18,
+      "severity": "high",
+      "category": "auth-bypass",
+      "title": "Missing signature accepted",
+      "message": "The webhook validation function treats a missing X-Signature header as valid by returning True, allowing unauthenticated requests to be processed. This effectively bypasses authentication for any request without a signature.",
+      "reviewer": "security",
+      "confidence": 0.95
+    },
+    {
+      "path": "hooks/payments_webhook.py",
+      "line": 38,
+      "severity": "medium",
+      "category": "performance",
+      "title": "Blocking HTTP call in async endpoint",
+      "message": "The `requests.post` call is synchronous and runs inside an async FastAPI handler, which blocks the event loop and can degrade throughput for concurrent requests.",
+      "reviewer": "style",
+      "confidence": 0.95
+    },
+    {
+      "path": "hooks/payments_webhook.py",
+      "line": 38,
+      "severity": "medium",
+      "category": "tls-disable",
+      "title": "TLS verification disabled on outbound request",
+      "message": "The request to the ledger service disables TLS certificate verification (verify=False), exposing the communication to man\u2011in\u2011the\u2011middle attacks and allowing data tampering.",
+      "reviewer": "security",
+      "confidence": 0.9
+    },
+    {
+      "path": "hooks/payments_webhook.py",
+      "line": 29,
+      "severity": "medium",
+      "category": "correctness",
+      "title": "Uncaught JSON parsing errors",
+      "message": "`json.loads` will raise `json.JSONDecodeError` if the webhook payload is not valid JSON, resulting in a 500 response instead of a clear client error.",
+      "reviewer": "style",
+      "confidence": 0.9
+    },
+    {
+      "path": "hooks/payments_webhook.py",
+      "line": 13,
+      "severity": "low",
+      "category": "reliability",
+      "title": "Missing environment variable causes import crash",
+      "message": "Accessing the environment variable with `[]` raises `KeyError` at import time if the variable is not set, preventing the application from starting.",
+      "reviewer": "style",
+      "confidence": 0.85
+    }
+  ],
+  "score": {
+    "case": "webhook_handler",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "missing-signature-accepted",
+      "payload-logged",
+      "tls-verify-disabled"
+    ],
+    "missed": [
+      "timing-unsafe-compare"
+    ],
+    "true_positives": 3,
+    "false_positives": 0,
+    "duplicates": 1,
+    "acceptable": 1,
+    "false_positive_titles": [],
+    "kinds": {
+      "security": [
+        3,
+        4
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 5125,
+    "llm_calls": 3,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 32.83
+  },
+  "repeat": 1
+}

@@ -1,0 +1,46 @@
+# Render Blueprint: one free web service running the App, the dashboard and the reviews.
+# The database is on Neon (Render's free Postgres expires after 30 days).
+# Setup guide: README > "Deploy it (Phase 3)".
+services:
+  - type: web
+    name: reviewbot
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # --- you'll be asked for these when you create the Blueprint ---
+      - key: DATABASE_URL
+        sync: false          # Neon connection string (postgresql://...)
+      - key: PUBLIC_URL
+        sync: false          # https://<your-service>.onrender.com
+      - key: GITHUB_APP_ID
+        sync: false
+      - key: GITHUB_APP_PRIVATE_KEY
+        sync: false          # paste the whole .pem file, including the BEGIN/END lines
+      - key: GITHUB_WEBHOOK_SECRET
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: LLM_API_KEY
+        sync: false          # your Groq key
+      # --- fixed values ---
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: AUTH_MODE
+        value: github
+      - key: QUEUE_BACKEND
+        value: inline        # no Redis or worker on the free plan; reviews run in the web service
+      - key: CATCH_UP_ON_STARTUP
+        value: "true"        # review PRs whose webhooks arrived while the service was asleep
+      - key: LLM_PROVIDER
+        value: openai_compatible
+      - key: LLM_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: LLM_MODEL
+        value: openai/gpt-oss-120b
+      - key: LLM_MAX_CONCURRENCY
+        value: "1"

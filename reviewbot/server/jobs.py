@@ -148,7 +148,14 @@ async def run_review_job(ctx: JobContext, review_id: int, attempt: int = 1) -> s
         # 3. Run the agents
         config = build_config(repo_settings, config_text)
         llm = ctx.llm_factory()
-        run = await run_review(diff, config, llm)
+        files_client = ctx.github_factory(token)  # full files at this commit, for Ruff/Semgrep
+        try:
+            run = await run_review(
+                diff, config, llm,
+                file_source=lambda path: files_client.get_file(pr, path, head_sha),
+            )
+        finally:
+            files_client.close()
         if not any(run.analysis.routing.values()):  # nothing any reviewer should look at
             return await _finish(db, review_id, ReviewStatus.SKIPPED, mode=run.mode,
                                  error="No reviewable code changes (only docs, lockfiles, etc.).")

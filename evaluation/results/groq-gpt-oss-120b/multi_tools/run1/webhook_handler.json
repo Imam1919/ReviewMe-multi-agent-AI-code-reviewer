@@ -1,0 +1,108 @@
+{
+  "case": "webhook_handler",
+  "mode": "multi+tools",
+  "findings": [
+    {
+      "path": "hooks/payments_webhook.py",
+      "line": 38,
+      "severity": "high",
+      "category": "insecure-ssl",
+      "title": "TLS verification disabled",
+      "message": "The request to the ledger service disables SSL certificate verification (`verify=False`), exposing the communication to man\u2011in\u2011the\u2011middle attacks and data tampering.",
+      "reviewer": "security",
+      "confidence": 0.95
+    },
+    {
+      "path": "hooks/payments_webhook.py",
+      "line": 13,
+      "severity": "high",
+      "category": "initialization",
+      "title": "Missing environment variable raises KeyError at import",
+      "message": "Accessing the environment variable with [] will raise a KeyError during module import if the variable is not set, causing the application to fail to start.",
+      "reviewer": "style",
+      "confidence": 0.95
+    },
+    {
+      "path": "hooks/payments_webhook.py",
+      "line": 18,
+      "severity": "high",
+      "category": "auth-bypass",
+      "title": "Missing signature accepted",
+      "message": "When the `X-Signature` header is absent, `valid_signature` returns `True`, allowing unauthenticated requests to be processed. This effectively bypasses the webhook authentication mechanism.",
+      "reviewer": "security",
+      "confidence": 0.9
+    },
+    {
+      "path": "hooks/payments_webhook.py",
+      "line": 38,
+      "severity": "medium",
+      "category": "performance",
+      "title": "Blocking synchronous HTTP call inside async endpoint",
+      "message": "The async FastAPI handler calls the synchronous `requests.post`, which blocks the event loop and can degrade concurrency for all incoming requests.",
+      "reviewer": "style",
+      "confidence": 0.9
+    },
+    {
+      "path": "hooks/payments_webhook.py",
+      "line": 38,
+      "severity": "medium",
+      "category": "error-handling",
+      "title": "Uncaught request exceptions may crash the webhook",
+      "message": "`requests.post` can raise network\u2011related exceptions (e.g., ConnectionError, Timeout). They are not caught, so a failure will propagate as an unhandled exception and return a 500 error to the caller.",
+      "reviewer": "style",
+      "confidence": 0.9
+    },
+    {
+      "path": "hooks/payments_webhook.py",
+      "line": 29,
+      "severity": "low",
+      "category": "error-handling",
+      "title": "JSON parsing errors are not handled",
+      "message": "If the request body is not valid JSON, `json.loads` raises `JSONDecodeError`, which is not caught and results in a 500 response instead of a client error.",
+      "reviewer": "style",
+      "confidence": 0.85
+    },
+    {
+      "path": "hooks/payments_webhook.py",
+      "line": 37,
+      "severity": "low",
+      "category": "robustness",
+      "title": "Assumes required keys exist in payment data",
+      "message": "Direct indexing into `data` will raise a `KeyError` if any of the expected fields are missing, causing the webhook to fail with a 500 error.",
+      "reviewer": "style",
+      "confidence": 0.8
+    }
+  ],
+  "score": {
+    "case": "webhook_handler",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "missing-signature-accepted",
+      "payload-logged",
+      "tls-verify-disabled"
+    ],
+    "missed": [
+      "timing-unsafe-compare"
+    ],
+    "true_positives": 3,
+    "false_positives": 0,
+    "duplicates": 3,
+    "acceptable": 1,
+    "false_positive_titles": [],
+    "kinds": {
+      "security": [
+        3,
+        4
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 5689,
+    "llm_calls": 3,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 36.67
+  },
+  "repeat": 1
+}

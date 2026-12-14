@@ -1,0 +1,87 @@
+{
+  "case": "auth_js",
+  "mode": "multi",
+  "findings": [
+    {
+      "path": "src/auth.ts",
+      "line": 16,
+      "severity": "critical",
+      "category": "auth-bypass",
+      "title": "Missing await on bcrypt.compare allows login bypass",
+      "message": "`bcrypt.compare` returns a Promise. Without `await`, `ok` is always a truthy Promise object, so the subsequent check `if (!ok)` never fails, granting access to any password.",
+      "reviewer": "security+style",
+      "confidence": 1.0
+    },
+    {
+      "path": "src/auth.ts",
+      "line": 33,
+      "severity": "critical",
+      "category": "unsafe-eval",
+      "title": "Unsafe eval on user\u2011controlled input",
+      "message": "The request body field `preferences` is evaluated as JavaScript code, allowing an attacker to execute arbitrary code on the server.",
+      "reviewer": "security",
+      "confidence": 0.95
+    },
+    {
+      "path": "src/auth.ts",
+      "line": 9,
+      "severity": "high",
+      "category": "xss",
+      "title": "Reflected XSS in welcome endpoint",
+      "message": "The `name` query parameter is inserted directly into HTML without any escaping. An attacker can supply a malicious script via `?name=<script>\u2026</script>` which will be executed in the victim's browser.",
+      "reviewer": "security",
+      "confidence": 0.9
+    },
+    {
+      "path": "src/auth.ts",
+      "line": 25,
+      "severity": "high",
+      "category": "insecure-randomness",
+      "title": "Weak password\u2011reset token generation",
+      "message": "`Math.random()` is not cryptographically secure, making reset tokens predictable and vulnerable to guessing attacks.",
+      "reviewer": "security",
+      "confidence": 0.9
+    },
+    {
+      "path": "src/auth.ts",
+      "line": 33,
+      "severity": "medium",
+      "category": "bug",
+      "title": "Using eval to parse user-provided preferences",
+      "message": "Evaluating `req.body.preferences` with `eval` can throw a syntax error for malformed input, causing the request handler to crash. It also introduces unnecessary complexity.",
+      "reviewer": "style",
+      "confidence": 0.9
+    }
+  ],
+  "score": {
+    "case": "auth_js",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "reflected-xss",
+      "missing-await-bcrypt",
+      "insecure-reset-token",
+      "eval-user-input"
+    ],
+    "missed": [],
+    "true_positives": 4,
+    "false_positives": 0,
+    "duplicates": 1,
+    "acceptable": 0,
+    "false_positive_titles": [],
+    "kinds": {
+      "security": [
+        4,
+        4
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 5550,
+    "llm_calls": 3,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 40.88
+  },
+  "repeat": 1
+}

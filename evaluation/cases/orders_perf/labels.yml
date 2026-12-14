@@ -1,0 +1,55 @@
+# Answer key for this case. Line numbers are in the new file.
+description: Async SQLAlchemy reports and jobs
+clean: false
+bugs:
+- id: n-plus-one-customers
+  path: shop/reports.py
+  line: 14
+  code: customer = await session.get(Customer, order.customer_id)
+  kind: performance
+  category: n-plus-one
+  severity: medium
+  span:
+  - 13
+  - 15
+- id: filter-in-python
+  path: shop/reports.py
+  line: 20
+  code: orders = (await session.scalars(select(Order))).all()
+  kind: performance
+  category: full-table-scan
+  severity: medium
+  span:
+  - 19
+  - 21
+- id: blocking-sleep-in-async
+  path: shop/reports.py
+  line: 29
+  code: time.sleep(0.5)
+  kind: performance
+  category: blocking-call
+  severity: high
+- id: missing-await-refresh
+  path: shop/reports.py
+  line: 41
+  code: refresh_cache(cache, session)
+  kind: logic
+  category: missing-await
+  severity: high
+  note: Coroutine is created but never awaited, so the cache is never refreshed
+optional:
+- id: n-plus-one-receipts
+  path: shop/reports.py
+  line: 27
+  code: order = await session.get(Order, order_id)
+  note: Also one query per order
+- id: customer-may-be-none
+  path: shop/reports.py
+  line: 15
+  code: '"customer": customer.name'
+  note: Customer may be missing
+- id: blocking-mailer
+  path: shop/reports.py
+  line: 28
+  code: mailer.send(order.customer_email
+  note: Synchronous mailer call inside async code

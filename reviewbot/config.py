@@ -54,6 +54,8 @@ class ReviewConfig(BaseModel):
         default_factory=lambda: ["*.lock", "package-lock.json", "poetry.lock", "*.min.js"]
     )
     max_lines_per_chunk: int = 300
+    # Run static analysis tools (Ruff; Semgrep if installed) and pass results to reviewers as hints
+    static_analysis: bool = True
 
     @classmethod
     def load(cls, path: str | Path | None = None) -> ReviewConfig:

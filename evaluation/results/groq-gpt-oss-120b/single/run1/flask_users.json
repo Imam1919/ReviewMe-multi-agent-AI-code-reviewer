@@ -1,0 +1,77 @@
+{
+  "case": "flask_users",
+  "mode": "single",
+  "findings": [
+    {
+      "path": "app/users_api.py",
+      "line": 37,
+      "severity": "critical",
+      "category": "sql-injection",
+      "title": "SQL injection in user search",
+      "message": "The search term from the request query string is interpolated directly into the SQL statement, allowing an attacker to inject arbitrary SQL via the `q` parameter.",
+      "reviewer": "generalist",
+      "confidence": 1.0
+    },
+    {
+      "path": "app/users_api.py",
+      "line": 9,
+      "severity": "high",
+      "category": "hardcoded-secret",
+      "title": "Hardcoded JWT secret",
+      "message": "The JWT signing secret is embedded directly in source code. If the repository is exposed, attackers can forge valid tokens and gain unauthorized access.",
+      "reviewer": "generalist",
+      "confidence": 1.0
+    },
+    {
+      "path": "app/users_api.py",
+      "line": 47,
+      "severity": "high",
+      "category": "auth-bypass",
+      "title": "Missing ownership check for order retrieval",
+      "message": "The endpoint returns any order by ID after only verifying the request is authenticated, allowing a user to access other users' orders.",
+      "reviewer": "generalist",
+      "confidence": 1.0
+    },
+    {
+      "path": "app/users_api.py",
+      "line": 55,
+      "severity": "high",
+      "category": "auth-bypass",
+      "title": "Missing admin authorization on user deletion",
+      "message": "The `/admin/users/<int:user_id>` endpoint only checks that the requester is authenticated, not that they have administrative privileges, allowing any logged\u2011in user to delete arbitrary accounts.",
+      "reviewer": "generalist",
+      "confidence": 1.0
+    }
+  ],
+  "score": {
+    "case": "flask_users",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "hardcoded-jwt-secret",
+      "sqli-user-search",
+      "idor-get-order",
+      "missing-admin-check"
+    ],
+    "missed": [],
+    "true_positives": 4,
+    "false_positives": 0,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [],
+    "kinds": {
+      "security": [
+        4,
+        4
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 3567,
+    "llm_calls": 2,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 26.88
+  },
+  "repeat": 1
+}

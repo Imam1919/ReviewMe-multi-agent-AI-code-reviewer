@@ -1,0 +1,50 @@
+{
+  "case": "clean_settings",
+  "mode": "multi",
+  "findings": [
+    {
+      "path": "core/repository.py",
+      "line": 33,
+      "severity": "high",
+      "category": "bug",
+      "title": "Incorrect await on SQLAlchemy delete",
+      "message": "In SQLAlchemy's AsyncSession, `delete()` is a synchronous method. Awaiting it raises a TypeError at runtime, preventing the delete operation from completing.",
+      "reviewer": "style",
+      "confidence": 0.97
+    },
+    {
+      "path": "core/settings.py",
+      "line": 30,
+      "severity": "medium",
+      "category": "config-default",
+      "title": "Empty DATABASE_URL overrides default",
+      "message": "If the environment variable DATABASE_URL is set to an empty string, os.getenv returns that empty string instead of the fallback, resulting in Settings.database_url being empty and likely causing connection failures later.",
+      "reviewer": "style",
+      "confidence": 0.92
+    }
+  ],
+  "score": {
+    "case": "clean_settings",
+    "clean": true,
+    "bugs": 0,
+    "caught": [],
+    "missed": [],
+    "true_positives": 0,
+    "false_positives": 2,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [
+      "core/repository.py:33 Incorrect await on SQLAlchemy delete",
+      "core/settings.py:30 Empty DATABASE_URL overrides default"
+    ],
+    "kinds": {}
+  },
+  "usage": {
+    "tokens": 7640,
+    "llm_calls": 5,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 49.29
+  },
+  "repeat": 1
+}

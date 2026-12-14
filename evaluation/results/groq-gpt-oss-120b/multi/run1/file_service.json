@@ -1,0 +1,108 @@
+{
+  "case": "file_service",
+  "mode": "multi",
+  "findings": [
+    {
+      "path": "app/files.py",
+      "line": 43,
+      "severity": "critical",
+      "category": "unsafe-deserialization",
+      "title": "Unsafe YAML deserialization",
+      "message": "`yaml.load` with the default `yaml.Loader` can construct arbitrary Python objects, leading to code execution if a crafted YAML file is uploaded.",
+      "reviewer": "security",
+      "confidence": 0.97
+    },
+    {
+      "path": "app/files.py",
+      "line": 36,
+      "severity": "high",
+      "category": "command-injection",
+      "title": "Command injection via subprocess",
+      "message": "The `source` and `output` paths are derived from user\u2011controlled `name` without sanitization and are interpolated into a shell command with `shell=True`. Malicious filenames can inject additional commands.",
+      "reviewer": "security",
+      "confidence": 0.96
+    },
+    {
+      "path": "app/files.py",
+      "line": 16,
+      "severity": "high",
+      "category": "path-traversal",
+      "title": "Path traversal in file download",
+      "message": "The `name` parameter is taken directly from the request and concatenated with the storage directory using `os.path.join`. An attacker can supply values like `../../etc/passwd` to read files outside the intended storage area.",
+      "reviewer": "security",
+      "confidence": 0.95
+    },
+    {
+      "path": "app/files.py",
+      "line": 27,
+      "severity": "medium",
+      "category": "validation",
+      "title": "Potential empty or unsafe filename leads to write error",
+      "message": "If `file.filename` is empty or missing, `Path(file.filename).name` yields an empty string, making `target` equal to `STORAGE`. Attempting `target.write_bytes` will raise an error (e.g., IsADirectoryError).",
+      "reviewer": "style",
+      "confidence": 0.95
+    },
+    {
+      "path": "app/files.py",
+      "line": 50,
+      "severity": "medium",
+      "category": "error-handling",
+      "title": "Uncaught FileNotFoundError when storage directory is missing",
+      "message": "If the STORAGE directory does not exist, `STORAGE.iterdir()` raises a FileNotFoundError, causing the endpoint to crash with a 500 error.",
+      "reviewer": "style",
+      "confidence": 0.9
+    },
+    {
+      "path": "app/files.py",
+      "line": 34,
+      "severity": "medium",
+      "category": "error-handling",
+      "title": "Missing check for source image existence in thumbnail endpoint",
+      "message": "When the requested source file does not exist, `subprocess.run` fails and propagates a `CalledProcessError`, resulting in a 500 response instead of a user\u2011friendly error.",
+      "reviewer": "style",
+      "confidence": 0.9
+    },
+    {
+      "path": "app/files.py",
+      "line": 36,
+      "severity": "low",
+      "category": "validation",
+      "title": "Width parameter not validated, may cause ImageMagick errors",
+      "message": "Passing a non\u2011positive or excessively large `width` to `convert` can cause the command to fail, leading to an unhandled exception.",
+      "reviewer": "style",
+      "confidence": 0.85
+    }
+  ],
+  "score": {
+    "case": "file_service",
+    "clean": false,
+    "bugs": 3,
+    "caught": [
+      "path-traversal-download",
+      "command-injection-thumbnail",
+      "unsafe-yaml-load"
+    ],
+    "missed": [],
+    "true_positives": 3,
+    "false_positives": 1,
+    "duplicates": 2,
+    "acceptable": 1,
+    "false_positive_titles": [
+      "app/files.py:50 Uncaught FileNotFoundError when storage directory is missing"
+    ],
+    "kinds": {
+      "security": [
+        3,
+        3
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 6718,
+    "llm_calls": 3,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 44.22
+  },
+  "repeat": 1
+}

@@ -1,0 +1,52 @@
+{
+  "case": "orders_perf",
+  "mode": "ruff",
+  "findings": [
+    {
+      "path": "shop/reports.py",
+      "line": 29,
+      "severity": "",
+      "category": "ASYNC251",
+      "title": "ASYNC251 Async functions should not call `time.sleep`",
+      "message": "Async functions should not call `time.sleep`",
+      "reviewer": "ruff",
+      "confidence": 1.0
+    }
+  ],
+  "score": {
+    "case": "orders_perf",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "blocking-sleep-in-async"
+    ],
+    "missed": [
+      "n-plus-one-customers",
+      "filter-in-python",
+      "missing-await-refresh"
+    ],
+    "true_positives": 1,
+    "false_positives": 0,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [],
+    "kinds": {
+      "performance": [
+        1,
+        3
+      ],
+      "logic": [
+        0,
+        1
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 0,
+    "llm_calls": 0,
+    "llm_failures": 0,
+    "model": "ruff",
+    "seconds": 0.16
+  },
+  "repeat": 1
+}

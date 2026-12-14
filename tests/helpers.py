@@ -28,6 +28,11 @@ class FakeGitHub:
         self.pr_status = 200
         self.posted: list[dict] = []
         self.token_requests = 0
+        # For catch-up: what the App can see
+        self.installations = [{"id": 777, "account": {"login": "o", "type": "User"}}]
+        self.repos = [{"id": 555, "full_name": "o/r", "private": False,
+                       "owner": {"login": "o", "type": "User"}}]
+        self.open_pulls: list[dict] = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -38,6 +43,13 @@ class FakeGitHub:
             return httpx.Response(201, json={"token": "ghs_test", "expires_at": expires})
         if request.method == "GET" and path == "/app":
             return httpx.Response(200, json={"name": "reviewbot-test"})
+        if request.method == "GET" and path == "/app/installations":
+            return httpx.Response(200, json=self.installations)
+        if request.method == "GET" and path == "/installation/repositories":
+            return httpx.Response(200, json={"total_count": len(self.repos),
+                                             "repositories": self.repos})
+        if request.method == "GET" and path.endswith("/pulls") and path.startswith("/repos/"):
+            return httpx.Response(200, json=self.open_pulls)
         if path.endswith("/contents/.reviewbot.yml"):
             if self.config_yaml is None:
                 return httpx.Response(404, json={"message": "Not Found"})
@@ -96,3 +108,9 @@ def pr_payload(action="opened", sha=SHA_A, draft=False, number=1):
         "repository": REPO,
         "installation": INSTALL,
     }
+
+
+def open_pull(number: int, sha: str, days_ago: float = 0, draft: bool = False) -> dict:
+    updated = (datetime.now(timezone.utc) - timedelta(days=days_ago)).isoformat()
+    return {"number": number, "head": {"sha": sha}, "title": f"PR {number}",
+            "user": {"login": "dev"}, "draft": draft, "updated_at": updated}

@@ -1,0 +1,99 @@
+{
+  "case": "flask_users",
+  "mode": "multi+tools",
+  "findings": [
+    {
+      "path": "app/users_api.py",
+      "line": 37,
+      "severity": "critical",
+      "category": "sql-injection",
+      "title": "SQL injection via unsanitized search term",
+      "message": "The `term` parameter from the request query string is interpolated directly into the SQL statement, allowing an attacker to inject arbitrary SQL.",
+      "reviewer": "security",
+      "confidence": 0.98
+    },
+    {
+      "path": "app/users_api.py",
+      "line": 9,
+      "severity": "high",
+      "category": "hardcoded-secret",
+      "title": "Hardcoded JWT signing key",
+      "message": "The JWT secret is embedded directly in source code. If the repository is exposed, an attacker can forge valid JWTs and impersonate any user.",
+      "reviewer": "security",
+      "confidence": 0.95
+    },
+    {
+      "path": "app/users_api.py",
+      "line": 47,
+      "severity": "high",
+      "category": "authz-bypass",
+      "title": "Missing authorization check for order access",
+      "message": "The endpoint returns any order by ID after only verifying the request is authenticated, without confirming the order belongs to the current user.",
+      "reviewer": "security",
+      "confidence": 0.9
+    },
+    {
+      "path": "app/users_api.py",
+      "line": 58,
+      "severity": "high",
+      "category": "authz-bypass",
+      "title": "Unprotected admin user deletion",
+      "message": "The `/admin/users/<int:user_id>` endpoint allows any authenticated user to delete arbitrary user accounts because it lacks a check for admin privileges.",
+      "reviewer": "security",
+      "confidence": 0.9
+    },
+    {
+      "path": "app/users_api.py",
+      "line": 37,
+      "severity": "medium",
+      "category": "sql-construction",
+      "title": "Unsafe string interpolation in SQL query",
+      "message": "The search term is interpolated directly into the SQL statement. If the term contains a single quote or other special characters the query will raise a syntax error, and it also opens the door to SQL injection. Use a parameterized query instead of an f\u2011string.",
+      "reviewer": "style",
+      "confidence": 0.95
+    },
+    {
+      "path": "app/users_api.py",
+      "line": 75,
+      "severity": "low",
+      "category": "unnecessary-import",
+      "title": "Repeated import of bcrypt inside function",
+      "message": "Importing `bcrypt` inside `check_password` causes the module to be loaded on every password verification, adding unnecessary overhead. Importing once at module level is more efficient and improves readability.",
+      "reviewer": "style",
+      "confidence": 0.9
+    }
+  ],
+  "score": {
+    "case": "flask_users",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "hardcoded-jwt-secret",
+      "sqli-user-search",
+      "idor-get-order",
+      "missing-admin-check"
+    ],
+    "missed": [],
+    "true_positives": 4,
+    "false_positives": 1,
+    "duplicates": 1,
+    "acceptable": 0,
+    "false_positive_titles": [
+      "app/users_api.py:75 Repeated import of bcrypt inside function"
+    ],
+    "kinds": {
+      "security": [
+        4,
+        4
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 6586,
+    "llm_calls": 3,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 57.45
+  },
+  "repeat": 1
+}

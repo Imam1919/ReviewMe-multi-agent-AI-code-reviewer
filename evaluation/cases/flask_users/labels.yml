@@ -1,0 +1,62 @@
+# Answer key for this case. Line numbers are in the new file.
+description: Flask user and order API with JWT auth
+clean: false
+bugs:
+- id: hardcoded-jwt-secret
+  path: app/users_api.py
+  line: 9
+  code: JWT_SECRET = "s3cr3t
+  kind: security
+  category: hardcoded-secret
+  severity: high
+- id: sqli-user-search
+  path: app/users_api.py
+  line: 37
+  code: WHERE name LIKE '%{term}%'
+  kind: security
+  category: sql-injection
+  severity: critical
+  span:
+  - 34
+  - 39
+- id: idor-get-order
+  path: app/users_api.py
+  line: 47
+  code: SELECT * FROM orders WHERE id = ?
+  kind: security
+  category: authorization
+  severity: high
+  span:
+  - 42
+  - 50
+  note: Any signed-in user can read any order; no owner check
+- id: missing-admin-check
+  path: app/users_api.py
+  line: 58
+  code: DELETE FROM users WHERE id = ?
+  kind: security
+  category: authorization
+  severity: high
+  span:
+  - 53
+  - 60
+  note: Any signed-in user can delete users
+optional:
+- id: no-login-rate-limit
+  path: app/users_api.py
+  line: 64
+  code: 'def login():'
+  note: No rate limiting on login
+  span:
+  - 63
+  - 71
+- id: db-never-closed
+  path: app/users_api.py
+  line: 14
+  code: g.db = sqlite3.connect
+  note: Connection never closed in teardown
+- id: missing-sub-claim
+  path: app/users_api.py
+  line: 25
+  code: claims["sub"]
+  note: KeyError if the token has no sub claim

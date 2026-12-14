@@ -1,0 +1,89 @@
+{
+  "case": "flask_users",
+  "mode": "multi",
+  "findings": [
+    {
+      "path": "app/users_api.py",
+      "line": 9,
+      "severity": "critical",
+      "category": "hardcoded-secret",
+      "title": "Hardcoded JWT signing key",
+      "message": "The JWT secret is embedded directly in source code. An attacker who gains read access to the repository can forge valid tokens and impersonate any user.",
+      "reviewer": "security",
+      "confidence": 1.0
+    },
+    {
+      "path": "app/users_api.py",
+      "line": 37,
+      "severity": "high",
+      "category": "sql-injection",
+      "title": "SQL injection via unsanitized search term",
+      "message": "The `term` query parameter is interpolated directly into the SQL statement using an f\u2011string, allowing an attacker to inject arbitrary SQL.",
+      "reviewer": "security+style",
+      "confidence": 1.0
+    },
+    {
+      "path": "app/users_api.py",
+      "line": 47,
+      "severity": "high",
+      "category": "broken-access-control",
+      "title": "Missing ownership check for order retrieval",
+      "message": "After authenticating the request, the endpoint returns any order by ID without verifying that the order belongs to the current user, enabling unauthorized data access.",
+      "reviewer": "security",
+      "confidence": 1.0
+    },
+    {
+      "path": "app/users_api.py",
+      "line": 58,
+      "severity": "high",
+      "category": "missing-authorization",
+      "title": "No admin authorization for user deletion",
+      "message": "The `/admin/users/<int:user_id>` endpoint deletes a user after only checking that the requester is authenticated, allowing any logged\u2011in user to delete arbitrary accounts.",
+      "reviewer": "security",
+      "confidence": 1.0
+    },
+    {
+      "path": "app/users_api.py",
+      "line": 75,
+      "severity": "low",
+      "category": "performance",
+      "title": "Repeated import of bcrypt inside function",
+      "message": "Importing the bcrypt module each time `check_password` is called adds unnecessary overhead. The import can be performed once at module load time.",
+      "reviewer": "style",
+      "confidence": 0.85
+    }
+  ],
+  "score": {
+    "case": "flask_users",
+    "clean": false,
+    "bugs": 4,
+    "caught": [
+      "hardcoded-jwt-secret",
+      "sqli-user-search",
+      "idor-get-order",
+      "missing-admin-check"
+    ],
+    "missed": [],
+    "true_positives": 4,
+    "false_positives": 1,
+    "duplicates": 0,
+    "acceptable": 0,
+    "false_positive_titles": [
+      "app/users_api.py:75 Repeated import of bcrypt inside function"
+    ],
+    "kinds": {
+      "security": [
+        4,
+        4
+      ]
+    }
+  },
+  "usage": {
+    "tokens": 6406,
+    "llm_calls": 3,
+    "llm_failures": 0,
+    "model": "openai/gpt-oss-120b @ https://api.groq.com/openai/v1",
+    "seconds": 39.45
+  },
+  "repeat": 1
+}

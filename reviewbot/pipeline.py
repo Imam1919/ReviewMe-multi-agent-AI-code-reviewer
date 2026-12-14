@@ -11,6 +11,7 @@ from .agents.reviewers import REVIEWERS
 from .config import ReviewConfig
 from .llm import LLMClient
 from .models import AnalysisResult, Finding, ReviewResult
+from .static_analysis import FileSource, Hint, collect_hints
 
 
 @dataclass
@@ -22,9 +23,31 @@ class PipelineRun:
     raw_findings: list[Finding] = field(default_factory=list)
 
 
+def attach_hints(analysis: AnalysisResult, hints: list[Hint]) -> int:
+    """Give each chunk the hints that point at its added lines. Returns how many attached."""
+    attached = 0
+    for chunk in analysis.chunks:
+        added = chunk.added_lines()
+        for h in hints:
+            if h.path == chunk.path and h.line in added:
+                chunk.hints.setdefault(h.reviewer, []).append(h.render())
+                attached += 1
+    return attached
+
+
 async def run_review(
-    diff_text: str, config: ReviewConfig, llm: LLMClient, single: bool = False
+    diff_text: str,
+    config: ReviewConfig,
+    llm: LLMClient,
+    single: bool = False,
+    file_source: FileSource | None = None,
 ) -> PipelineRun:
+    """Analyzer -> (static analysis) -> reviewers in parallel -> Summarizer.
+
+    `file_source(path)` returns a file's full content at the reviewed commit. When given
+    (and `config.static_analysis` is on), Ruff/Semgrep run first and their results go to
+    the reviewers as hints.
+    """
     timings: dict[str, float] = {}
     t0 = time.perf_counter()
 
@@ -38,6 +61,16 @@ async def run_review(
     # 1. Analyzer
     analysis = Analyzer(config).run(diff_text, [a.name for a in agents])
     timings["analyzer"] = time.perf_counter() - t0
+
+    hints: list[Hint] = []
+    attached = 0
+    if file_source is not None and config.static_analysis:
+        ts = time.perf_counter()
+        hints = await asyncio.to_thread(
+            collect_hints, [f.path for f in analysis.files], file_source
+        )
+        attached = attach_hints(analysis, hints)
+        timings["static_analysis"] = time.perf_counter() - ts
 
     # 2. Reviewers run at the same time (each also reviews its chunks concurrently;
     #    the LLM client's semaphore keeps us under the provider's rate limit)
@@ -58,6 +91,8 @@ async def run_review(
     timings["summarizer"] = time.perf_counter() - t2
     timings["total"] = time.perf_counter() - t0
 
+    result.stats["static_hints"] = len(hints)
+    result.stats["static_hints_attached"] = attached
     result.stats["llm_calls"] = llm.usage.calls
     result.stats["llm_failures"] = llm.usage.failures
     result.stats["tokens"] = llm.usage.prompt_tokens + llm.usage.completion_tokens

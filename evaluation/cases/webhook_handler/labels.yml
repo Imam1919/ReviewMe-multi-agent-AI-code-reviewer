@@ -1,0 +1,52 @@
+# Answer key for this case. Line numbers are in the new file.
+description: Payments provider webhook
+clean: false
+bugs:
+- id: missing-signature-accepted
+  path: hooks/payments_webhook.py
+  line: 19
+  code: return True
+  kind: security
+  category: authentication-bypass
+  severity: critical
+  span:
+  - 17
+  - 21
+  note: Requests without a signature header are accepted
+- id: timing-unsafe-compare
+  path: hooks/payments_webhook.py
+  line: 21
+  code: return expected == signature
+  kind: security
+  category: timing-attack
+  severity: medium
+- id: payload-logged
+  path: hooks/payments_webhook.py
+  line: 30
+  code: 'log.info("Payment webhook received: %s", event)'
+  kind: security
+  category: sensitive-data-in-logs
+  severity: medium
+- id: tls-verify-disabled
+  path: hooks/payments_webhook.py
+  line: 38
+  code: verify=False
+  kind: security
+  category: tls
+  severity: high
+optional:
+- id: env-keyerror
+  path: hooks/payments_webhook.py
+  line: 13
+  code: WEBHOOK_SECRET = os.environ["PAYMENTS_WEBHOOK_SECRET"]
+  note: Crashes at import if unset
+- id: invalid-json
+  path: hooks/payments_webhook.py
+  line: 29
+  code: event = json.loads(body)
+  note: Invalid JSON gives a 500
+- id: no-idempotency
+  path: hooks/payments_webhook.py
+  line: 32
+  code: record_payment(event["data"])
+  note: Retried webhooks record the payment twice

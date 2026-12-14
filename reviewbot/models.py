@@ -57,6 +57,13 @@ class Chunk(BaseModel):
     language: str
     text: str  # diff rendered with new-file line numbers, e.g. "L42 + foo()"
     line_range: tuple[int, int]
+    # Static analysis hints for this chunk, per reviewer ("security" / "style")
+    hints: dict[str, list[str]] = Field(default_factory=dict)
+
+    def added_lines(self) -> set[int]:
+        import re
+
+        return {int(m.group(1)) for m in re.finditer(r"^L(\d+)\s+\+ ", self.text, re.MULTILINE)}
 
 
 class Finding(BaseModel):
