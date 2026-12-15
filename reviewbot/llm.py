@@ -19,12 +19,52 @@ class LLMError(RuntimeError):
     pass
 
 
+class QuotaExhausted(LLMError):
+    """The provider's daily (or other long) limit is used up. Further calls in this review
+    are pointless, so the client stops sending them."""
+
+
+# Waits longer than this aren't worth sitting through inside one review
+MAX_RATE_LIMIT_WAIT = 90.0
+_RETRY_IN = re.compile(r"try again in\s+((?:\d+(?:\.\d+)?(?:ms|h|m|s)\s*)+)", re.IGNORECASE)
+_DURATION_PART = re.compile(r"(\d+(?:\.\d+)?)(ms|h|m|s)")
+
+
+def _parse_duration(text: str) -> float:
+    unit = {"ms": 0.001, "s": 1, "m": 60, "h": 3600}
+    return sum(float(n) * unit[u] for n, u in _DURATION_PART.findall(text))
+
+
+def rate_limit_wait(exc: Exception) -> float | None:
+    """Seconds the provider asks us to wait, from the retry-after header or the message
+    ("Please try again in 14m24s"). None if it doesn't say."""
+    response = getattr(exc, "response", None)
+    headers = getattr(response, "headers", None) or {}
+    value = headers.get("retry-after") if hasattr(headers, "get") else None
+    if value:
+        try:
+            return float(value)
+        except ValueError:
+            pass
+    m = _RETRY_IN.search(str(exc))
+    return _parse_duration(m.group(1)) if m else None
+
+
+def is_long_limit(exc: Exception) -> bool:
+    """A per-day limit (Groq says 'requests per day (RPD)' / 'tokens per day (TPD)')."""
+    text = str(exc).lower()
+    return "per day" in text or "(rpd)" in text or "(tpd)" in text
+
+
 @dataclass
 class Usage:
     calls: int = 0
     prompt_tokens: int = 0
     completion_tokens: int = 0
-    failures: int = 0  # calls that failed for good (the reviewer lost that chunk)
+    failures: int = 0  # review parts that failed for good (their files weren't reviewed)
+    parts: int = 0  # review parts (one AI call each, before retries) the reviewers attempted
+    unreviewed: set = field(default_factory=set)  # files in failed parts
+    quota_error: str | None = None  # set when the provider's daily limit ran out
     repairs: int = 0  # replies that weren't valid JSON but were fixed by asking again
     by_role: dict = field(default_factory=dict)
 
@@ -64,12 +104,20 @@ class LLMClient:
         self.usage = Usage()
         self._sem = asyncio.Semaphore(max(1, settings.max_concurrency))
 
+    def _check_quota(self) -> None:
+        if self.usage.quota_error:
+            raise QuotaExhausted(self.usage.quota_error)
+
     async def chat_json(self, system: str, user: str, role: str) -> dict:
+        self._check_quota()
         async with self._sem:
+            self._check_quota()  # it may have run out while we waited for a slot
             return await self._chat_json(system, user, role)
 
     async def chat_text(self, system: str, user: str, role: str) -> str:
+        self._check_quota()
         async with self._sem:
+            self._check_quota()
             return await self._chat_text(system, user, role)
 
     async def _chat_json(self, system: str, user: str, role: str) -> dict:  # pragma: no cover
@@ -90,21 +138,46 @@ class OpenAICompatibleLLM(LLMClient):
             raise LLMError("Set LLM_BASE_URL and LLM_MODEL (see .env.example).")
         from openai import AsyncOpenAI
 
-        # max_retries gives exponential backoff on 429 rate limits and 5xx errors
+        # Retries are handled in _complete so rate limits can be waited out properly
         self._client = AsyncOpenAI(
-            base_url=settings.base_url, api_key=settings.api_key or "none", max_retries=4
+            base_url=settings.base_url, api_key=settings.api_key or "none", max_retries=0
         )
 
     @property
     def label(self) -> str:
         return f"{self.settings.model} @ {self.settings.base_url}"
 
+    async def _create(self, system: str, user: str):
+        """One chat completion, waiting out short rate limits (free tiers allow only a few
+        requests and tokens per minute) and stopping for good on daily limits."""
+        import openai
+
+        attempts = 8
+        for attempt in range(attempts):
+            self._check_quota()
+            try:
+                return await self._client.chat.completions.create(
+                    model=self.settings.model,
+                    temperature=self.settings.temperature,
+                    messages=[{"role": "system", "content": system},
+                              {"role": "user", "content": user}],
+                )
+            except openai.RateLimitError as e:
+                wait = rate_limit_wait(e)
+                if is_long_limit(e) or (wait is not None and wait > MAX_RATE_LIMIT_WAIT):
+                    self.usage.quota_error = _short_quota_message(e, wait)
+                    raise QuotaExhausted(self.usage.quota_error) from e
+                if attempt == attempts - 1:
+                    raise
+                await asyncio.sleep((wait if wait is not None else 5.0 * (attempt + 1)) + 0.5)
+            except (openai.APIConnectionError, openai.InternalServerError):
+                if attempt >= 3:
+                    raise
+                await asyncio.sleep(2.0 * 2**attempt)
+        raise LLMError("unreachable")  # pragma: no cover
+
     async def _complete(self, system: str, user: str, role: str) -> str:
-        resp = await self._client.chat.completions.create(
-            model=self.settings.model,
-            temperature=self.settings.temperature,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-        )
+        resp = await self._create(system, user)
         if resp.usage:
             self.usage.add(role, resp.usage.prompt_tokens or 0, resp.usage.completion_tokens or 0)
         else:
@@ -128,6 +201,18 @@ class OpenAICompatibleLLM(LLMClient):
 
     async def _chat_text(self, system: str, user: str, role: str) -> str:
         return (await self._complete(system, user, role)).strip()
+
+
+def _short_quota_message(exc: Exception, wait: float | None) -> str:
+    text = str(exc)
+    kind = "daily request limit" if "(rpd)" in text.lower() else (
+        "daily token limit" if "(tpd)" in text.lower() else "usage limit")
+    when = ""
+    if wait is not None:
+        mins = int(wait // 60)
+        when = f" It resets in about {mins // 60} h {mins % 60} min." if mins >= 60 else (
+            f" It resets in about {max(mins, 1)} min.")
+    return f"The AI provider's {kind} is used up.{when}"
 
 
 # --------------------------------------------------------------------------------------
@@ -241,22 +326,29 @@ class MockLLM(LLMClient):
     async def _chat_json(self, system: str, user: str, role: str) -> dict:
         await asyncio.sleep(0)  # behave like an async call
         self.usage.add(role, len(user) // 4, 50)
-        path_m = _FILE_RE.search(user)
-        path = path_m.group(1).strip() if path_m else "unknown"
-        added = [
-            (int(m.group(1)), m.group(2))
-            for m in (_LINE_RE.match(ln) for ln in user.splitlines())
-            if m
-        ]
-        if role in ("security", "style"):
-            rules = _SECURITY_RULES if role == "security" else _STYLE_RULES
-            return {"findings": self._apply(rules, added, path)}
-        if role == "generalist":
-            return {
-                "findings": self._apply(_SECURITY_RULES, added, path)
-                + self._apply(_STYLE_RULES, added, path)
-            }
-        return {"findings": []}
+        if role == "security":
+            rule_sets = [_SECURITY_RULES]
+        elif role == "style":
+            rule_sets = [_STYLE_RULES]
+        elif role == "generalist":
+            rule_sets = [_SECURITY_RULES, _STYLE_RULES]
+        else:
+            return {"findings": []}
+        # A request can hold several files ("FILE: ..." sections); review each one
+        starts = list(_FILE_RE.finditer(user)) or [None]
+        findings = []
+        for i, m in enumerate(starts):
+            path = m.group(1).strip() if m else "unknown"
+            end = starts[i + 1].start() if m and i + 1 < len(starts) else len(user)
+            section = user[m.start() if m else 0 : end]
+            added = [
+                (int(lm.group(1)), lm.group(2))
+                for lm in (_LINE_RE.match(ln) for ln in section.splitlines())
+                if lm
+            ]
+            for rules in rule_sets:
+                findings += self._apply(rules, added, path)
+        return {"findings": findings}
 
     def _apply(self, rules, added, path) -> list[dict]:
         findings = []

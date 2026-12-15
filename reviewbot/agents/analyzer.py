@@ -51,27 +51,46 @@ class Analyzer:
         return any(fnmatch(path, pat) or fnmatch(name, pat) for pat in self.config.ignore)
 
     def _chunk_file(self, f: FileDiff) -> list[Chunk]:
-        """Group whole hunks into chunks; split a single huge hunk by lines."""
+        """Group whole hunks into chunks; split a single huge hunk. A chunk stays under both
+        `max_lines_per_chunk` and `max_chars_per_chunk` (so one AI request stays small)."""
         lang = detect_language(f.path)
-        limit = self.config.max_lines_per_chunk
+        max_lines = self.config.max_lines_per_chunk
+        max_chars = self.config.max_chars_per_chunk
+
+        def cost(line: DiffLine) -> int:
+            return len(line.text) + 10  # + the "L42   + " prefix and newline
+
+        def split(lines: list[DiffLine]) -> list[list[DiffLine]]:
+            pieces, piece, chars = [], [], 0
+            for ln in lines:
+                if piece and (len(piece) >= max_lines or chars + cost(ln) > max_chars):
+                    pieces.append(piece)
+                    piece, chars = [], 0
+                piece.append(ln)
+                chars += cost(ln)
+            if piece:
+                pieces.append(piece)
+            return pieces
 
         # Each group is a list of "segments" (runs of consecutive diff lines).
         groups: list[list[list[DiffLine]]] = []
         current: list[list[DiffLine]] = []
-        size = 0
+        n_lines = n_chars = 0
         for hunk in f.hunks:
             lines = hunk.lines
-            if len(lines) > limit:
+            h_chars = sum(cost(ln) for ln in lines)
+            if len(lines) > max_lines or h_chars > max_chars:
                 if current:
                     groups.append(current)
-                    current, size = [], 0
-                groups.extend([lines[i : i + limit]] for i in range(0, len(lines), limit))
+                    current, n_lines, n_chars = [], 0, 0
+                groups.extend([piece] for piece in split(lines))
                 continue
-            if current and size + len(lines) > limit:
+            if current and (n_lines + len(lines) > max_lines or n_chars + h_chars > max_chars):
                 groups.append(current)
-                current, size = [], 0
+                current, n_lines, n_chars = [], 0, 0
             current.append(lines)
-            size += len(lines)
+            n_lines += len(lines)
+            n_chars += h_chars
         if current:
             groups.append(current)
 

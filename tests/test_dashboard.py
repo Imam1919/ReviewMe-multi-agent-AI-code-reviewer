@@ -248,6 +248,34 @@ async def test_retry_failed_review(dash):
     assert (await c.post("/api/reviews/1/retry", headers=H)).status_code == 409
 
 
+async def test_incomplete_review_can_be_reviewed_again(dash):
+    from test_limits import FailingStyleLLM
+
+    c, gh, queue = dash["client"], dash["github"], dash["queue"]
+    good_llm = queue.ctx.llm_factory
+    queue.ctx.llm_factory = lambda: FailingStyleLLM(LLMSettings())
+    await seed_review(dash)
+    await login(c)
+    first = (await c.get("/api/reviews/1")).json()
+    assert first["status"] == "done" and first["error"].startswith("Incomplete:")
+    assert len(gh.posted) == 1
+
+    queue.ctx.llm_factory = good_llm
+    r = await c.post("/api/reviews/1/retry", headers=H)
+    assert r.status_code == 200 and r.json()["status"] == "queued"
+    await queue.drain()
+    again = (await c.get("/api/reviews/1")).json()
+    assert again["status"] == "done" and again["error"] is None
+    assert len(gh.posted) == 2  # a fresh, complete review was posted
+    assert "Incomplete review" not in gh.posted[1]["body"]
+    # Findings were replaced, not duplicated
+    assert len(again["findings_list"]) == again["findings"]
+    assert len({(f["path"], f["line"], f["title"]) for f in again["findings_list"]}) == len(
+        again["findings_list"])
+    # A complete review can't be retried
+    assert (await c.post("/api/reviews/1/retry", headers=H)).status_code == 409
+
+
 async def test_users_only_see_their_installations(tmp_path, private_key, fake_github):
     app, db, queue, auth = await _make(tmp_path, private_key, fake_github, installations=(999,))
     async with running(app) as c:

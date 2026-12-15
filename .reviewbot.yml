@@ -12,7 +12,8 @@ min_confidence: 0.5
 # Most inline comments to post on one PR (the rest go in the summary)
 max_inline_comments: 15
 
-# Files the Analyzer skips (glob patterns)
+# Files the Analyzer skips (glob patterns). This list REPLACES the built-in defaults
+# (node_modules/, vendor/, dist/, build/, lockfiles, minified files), so keep what you need.
 ignore:
   - "*.lock"
   - "package-lock.json"
@@ -23,5 +24,10 @@ ignore:
   - "build/*"
   - "migrations/*"
 
-# Split large files into chunks of at most this many diff lines
+# Split large files into chunks of at most this many diff lines / characters
 max_lines_per_chunk: 300
+max_chars_per_chunk: 12000
+
+# Small files are reviewed together, up to this many per AI call (1 = one file per call).
+# Fewer calls matter on free tiers, which allow only ~100 requests a day.
+max_files_per_call: 8

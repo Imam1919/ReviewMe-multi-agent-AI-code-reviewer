@@ -80,14 +80,24 @@ class Summarizer:
         return inline, general, stats
 
     def _template_summary(self, findings: list[Finding], analysis: AnalysisResult) -> str:
+        usage = self.llm.usage
+        total = len(analysis.files)
+        if usage.failures:
+            done = total - len(usage.unreviewed)
+            if not findings:
+                return (f"Reviewed {done} of {total} file(s) and found no issues in those. "
+                        f"The other {len(usage.unreviewed)} file(s) were NOT reviewed (see below).")
+            top = findings[0]
+            return (f"Reviewed {done} of {total} file(s) and found {len(findings)} issue(s); "
+                    f"the most serious is **{top.severity.value}**: {top.title} in `{top.path}` "
+                    f"(line {top.line}). {len(usage.unreviewed)} file(s) were NOT reviewed "
+                    "(see below).")
         if not findings:
-            return (
-                f"Reviewed {len(analysis.files)} file(s) and found no issues worth flagging."
-            )
+            return f"Reviewed {total} file(s) and found no issues worth flagging."
         top = findings[0]
         worst = top.severity.value
         return (
-            f"Reviewed {len(analysis.files)} file(s) and found {len(findings)} issue(s); "
+            f"Reviewed {total} file(s) and found {len(findings)} issue(s); "
             f"the most serious is **{worst}**: {top.title} in `{top.path}` (line {top.line}). "
             "Fix critical and high items before merging."
         )
@@ -97,7 +107,7 @@ class Summarizer:
         everything = sorted(inline + general, key=lambda f: (-f.severity.rank, -f.confidence))
 
         summary = ""
-        if everything:
+        if everything and not self.llm.usage.quota_error:
             listing = "\n".join(
                 f"- [{f.severity.value}] {f.title} ({f.path}:{f.line}) - {f.message}"
                 for f in everything[:30]
@@ -112,23 +122,42 @@ class Summarizer:
         return ReviewResult(summary=summary, inline=inline, general=general, stats=stats)
 
 
+def incomplete_note(stats: dict) -> str | None:
+    """One sentence about files that weren't reviewed, or None if everything was."""
+    missed = stats.get("unreviewed_files") or []
+    if not stats.get("failed_parts") or not missed:
+        return None
+    reason = stats.get("quota_error") or "the AI service returned errors."
+    return (f"{len(missed)} file(s) weren't reviewed: {reason} "
+            "Re-run the review to check them.")
+
+
 def render_markdown(result: ReviewResult, analysis: AnalysisResult, mode: str) -> str:
     """The body of the GitHub review (and the --markdown output)."""
     sev = result.stats.get("by_severity", {})
     order = [s.value for s in sorted(Severity, key=lambda s: -s.rank)]
     counts = " · ".join(f"{s}: {sev[s]}" for s in order if sev.get(s)) or "no issues"
-    lines = [
-        "## 🤖 reviewbot",
-        "",
+    missed = result.stats.get("unreviewed_files") or []
+    note = incomplete_note(result.stats)
+    total = len(analysis.files)
+    reviewed = f"{total - len(missed)} of {total}" if note else str(total)
+    lines = ["## 🤖 reviewbot", ""]
+    if note:
+        lines += [f"> ⚠️ **Incomplete review.** {note}", ""]
+    lines += [
         result.summary,
         "",
         f"**Findings:** {counts}  ",
-        f"**Files reviewed:** {len(analysis.files)} · **mode:** {mode}",
+        f"**Files reviewed:** {reviewed} · **mode:** {mode}",
     ]
     if result.general:
         lines += ["", "### Other findings", ""]
         for f in result.general:
             lines.append(f"- **[{f.severity.value}] {f.title}** `{f.path}:{f.line}` - {f.message}")
+    if note:
+        lines += ["", "<details><summary>Not reviewed (AI calls failed)</summary>", ""]
+        lines += [f"- {m}" for m in missed]
+        lines += ["", "</details>"]
     if analysis.skipped:
         lines += ["", "<details><summary>Skipped files</summary>", ""]
         lines += [f"- {s}" for s in analysis.skipped]

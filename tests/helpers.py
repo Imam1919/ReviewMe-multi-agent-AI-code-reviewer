@@ -33,6 +33,8 @@ class FakeGitHub:
         self.repos = [{"id": 555, "full_name": "o/r", "private": False,
                        "owner": {"login": "o", "type": "User"}}]
         self.open_pulls: list[dict] = []
+        self.diff_status = 200  # 406 = "diff too large", like GitHub for PRs over 300 files
+        self.pr_files: list[dict] = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -62,7 +64,11 @@ class FakeGitHub:
         if request.method == "GET" and "/pulls/" in path:
             if self.pr_status != 200:
                 return httpx.Response(self.pr_status, json={"message": "nope"})
+            if path.endswith("/files"):
+                return httpx.Response(200, json=self.pr_files if request.url.params.get("page") == "1" else [])
             if request.headers.get("accept") == "application/vnd.github.v3.diff":
+                if self.diff_status != 200:
+                    return httpx.Response(self.diff_status, json={"message": "diff too large"})
                 if self.fail_diff_times > 0:
                     self.fail_diff_times -= 1
                     return httpx.Response(502, text="Bad Gateway")

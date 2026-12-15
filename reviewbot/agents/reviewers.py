@@ -13,7 +13,7 @@ from pathlib import PurePosixPath
 
 from pydantic import ValidationError
 
-from ..llm import LLMClient
+from ..llm import LLMClient, QuotaExhausted
 from ..models import Chunk, Finding
 
 log = logging.getLogger(__name__)
@@ -47,18 +47,71 @@ high = likely bug or vulnerability with real impact; medium = real but limited i
 low = minor.
 
 Fields:
+- "path": the FILE the line is in (a request can contain several files).
 - "line": the L-number of an ADDED line ("+").
 - "code": copy that line's code exactly, so the comment lands on the right line.
 - confidence 0.0-1.0; "message" 1-3 sentences; "suggestion" a concrete fix (code welcome).
 
 Reply with ONLY this JSON, nothing else. An empty list is a good answer when nothing passes
 the filters:
-{"findings": [{"line": 42, "code": "the exact code on line 42", "severity": "low|medium|high|critical",
+{"findings": [{"path": "src/app.py", "line": 42, "code": "the exact code on line 42", "severity": "low|medium|high|critical",
   "category": "short-slug", "title": "short title", "message": "...",
   "suggestion": "... or null", "confidence": 0.8}]}
 """
 
 _CHUNK_LINE = re.compile(r"^L(\d+)\s+([+ ]) (.*)$")
+
+
+# Reviewed last, so if the AI provider's limit runs out mid-review the code got looked at
+_LOW_PRIORITY = {"css", "html", "json", "yaml", "toml", "markdown", "text"}
+
+
+def plan_calls(chunks: list[Chunk], max_files: int = 1, max_lines: int = 300,
+               max_chars: int = 12000) -> list[list[Chunk]]:
+    """Pack chunks into AI calls: small files share a call (up to `max_files` files and the
+    same line/character budget as one chunk), big ones get a call of their own."""
+    ordered = sorted(chunks, key=lambda c: c.language in _LOW_PRIORITY)  # stable sort
+    calls: list[list[Chunk]] = []
+    current: list[Chunk] = []
+    n_lines = n_chars = 0
+    for c in ordered:
+        c_lines, c_chars = c.text.count("\n") + 1, len(c.text)
+        if current and (len(current) >= max(1, max_files) or n_lines + c_lines > max_lines
+                        or n_chars + c_chars > max_chars):
+            calls.append(current)
+            current, n_lines, n_chars = [], 0, 0
+        current.append(c)
+        n_lines += c_lines
+        n_chars += c_chars
+    if current:
+        calls.append(current)
+    return calls
+
+
+def _clean_path(path: str) -> str:
+    path = path.strip().strip("`").replace("\\", "/")
+    for prefix in ("./", "a/", "b/"):
+        path = path.removeprefix(prefix)
+    return path
+
+
+def match_chunk(batch: list[Chunk], path: object, line: object) -> Chunk | None:
+    """Which chunk of a multi-file call a finding belongs to (by its "path")."""
+    if len(batch) == 1:
+        return batch[0]
+    if not isinstance(path, str) or not path.strip():
+        return None
+    want = _clean_path(path)
+    found = [c for c in batch if c.path == want] or [
+        c for c in batch if c.path.endswith("/" + want) or want.endswith("/" + c.path)
+    ]
+    if not found:
+        return None
+    if len(found) > 1 and isinstance(line, int):
+        for c in found:
+            if c.line_range[0] <= line <= c.line_range[1]:
+                return c
+    return found[0]
 
 
 def is_test_path(path: str) -> bool:
@@ -123,32 +176,60 @@ class ReviewerAgent:
             )
         return prompt
 
+    def build_call_prompt(self, batch: list[Chunk]) -> str:
+        if len(batch) == 1:
+            return self.build_user_prompt(batch[0])
+        sections = "\n=====\n\n".join(self.build_user_prompt(c) for c in batch)
+        return (
+            f"This request contains {len(batch)} files, separated by =====. Review each one, "
+            'and give every finding the "path" of the FILE it is in.\n\n' + sections
+        )
+
     async def review_chunk(self, chunk: Chunk) -> list[Finding]:
+        return await self.review_call([chunk])
+
+    async def review_call(self, batch: list[Chunk]) -> list[Finding]:
+        usage = self.llm.usage
+        usage.parts += 1
         try:
             data = await self.llm.chat_json(
-                self.system_prompt + OUTPUT_RULES, self.build_user_prompt(chunk), role=self.name
+                self.system_prompt + OUTPUT_RULES, self.build_call_prompt(batch), role=self.name
             )
-        except Exception as e:  # noqa: BLE001 - one bad chunk shouldn't sink the whole review
-            log.warning("%s failed on %s: %s", self.name, chunk.path, e)
-            self.llm.usage.failures += 1
+        except Exception as e:  # noqa: BLE001 - one bad call shouldn't sink the whole review
+            usage.failures += 1
+            usage.unreviewed.update(c.path for c in batch)
+            paths = ", ".join(c.path for c in batch)
+            if isinstance(e, QuotaExhausted):
+                log.debug("%s skipped %s: %s", self.name, paths, e)
+            else:
+                log.warning("%s failed on %s: %s", self.name, paths, e)
             return []
 
         findings = []
         for raw in data.get("findings", []) or []:
             if not isinstance(raw, dict):
                 continue
+            line = raw.get("line")
+            line = int(line) if isinstance(line, (int, str)) and str(line).isdigit() else line
+            chunk = match_chunk(batch, raw.get("path"), line)
+            if chunk is None:
+                log.debug("Dropping finding from %s with unknown path %r", self.name,
+                          raw.get("path"))
+                continue
             raw = {**raw, "path": chunk.path, "reviewer": self.name}
             code = raw.pop("code", None)
             try:
-                if isinstance(raw.get("line"), (int, str)) and str(raw["line"]).isdigit():
-                    raw["line"] = snap_line(chunk, int(raw["line"]), code if isinstance(code, str) else None)
+                if isinstance(line, int):
+                    raw["line"] = snap_line(chunk, line, code if isinstance(code, str) else None)
                 findings.append(Finding(**raw))
             except ValidationError as e:
                 log.debug("Dropping malformed finding from %s: %s", self.name, e)
         return findings
 
-    async def run(self, chunks: list[Chunk]) -> list[Finding]:
-        results = await asyncio.gather(*(self.review_chunk(c) for c in chunks))
+    async def run(self, chunks: list[Chunk], max_files: int = 1, max_lines: int = 300,
+                  max_chars: int = 12000) -> list[Finding]:
+        calls = plan_calls(chunks, max_files, max_lines, max_chars)
+        results = await asyncio.gather(*(self.review_call(b) for b in calls))
         return [f for batch in results for f in batch]
 
 

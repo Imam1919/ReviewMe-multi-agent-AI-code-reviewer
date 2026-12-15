@@ -356,7 +356,14 @@ Other commands: `reviewbot app-check` checks your GitHub App ID, private key, pe
   move to the summary instead of breaking the review. If GitHub still rejects a comment, the review is
   re-posted without inline comments.
 - **Specialists run in parallel**, and a semaphore in the LLM client caps concurrent calls to stay under
-  free-tier rate limits. The OpenAI client retries 429s with backoff.
+  free-tier rate limits.
+- **Built for free-tier limits.** Groq's free tier allows about 100 requests and 200K tokens a day and 8K
+  tokens a minute. Small files share one AI call (`max_files_per_call`, default 8) and chunks stay under
+  `max_chars_per_chunk`, which cut a real 133-file PR from 258 calls to 72. Per-minute limits are waited
+  out using the provider's `retry-after`; when a daily limit runs out the client stops calling at once.
+- **Honest about gaps.** If some AI calls fail, the review says which files were not reviewed, and the
+  dashboard offers **Review again**. If none succeed, nothing is posted and the review is marked failed,
+  so a PR never gets a "no issues" review that didn't happen.
 - **Structured output with validation.** Model output is parsed with Pydantic; malformed JSON gets one
   repair attempt; one failing chunk never fails the whole review.
 - **Noise control** is configurable per repo in `.reviewbot.yml` (severity, confidence, max comments, ignored files).

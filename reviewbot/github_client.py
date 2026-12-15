@@ -97,6 +97,47 @@ class GitHubClient:
         )
         return self._check(r).text
 
+    def get_pr_diff_from_files(self, pr: PRRef, max_files: int = 3000) -> str:
+        """Build the diff from the PR's file list. GitHub refuses to send a .diff for very
+        large PRs (over 300 files), but lists up to 3000 files with their patches."""
+        parts: list[str] = []
+        page = 1
+        while page * 100 <= max_files + 99:
+            r = self._check(self._client.get(
+                f"/repos/{pr.owner}/{pr.repo}/pulls/{pr.number}/files",
+                params={"per_page": 100, "page": page},
+            ))
+            batch = r.json()
+            for f in batch:
+                patch = f.get("patch")
+                if not patch:  # binary, or too big for GitHub to show
+                    continue
+                name, old = f["filename"], f.get("previous_filename") or f["filename"]
+                status = f.get("status")
+                header = [f"diff --git a/{old} b/{name}"]
+                if status == "added":
+                    header += ["new file mode 100644", "--- /dev/null", f"+++ b/{name}"]
+                elif status == "removed":
+                    header += ["deleted file mode 100644", f"--- a/{old}", "+++ /dev/null"]
+                else:
+                    if status == "renamed":
+                        header += [f"rename from {old}", f"rename to {name}"]
+                    header += [f"--- a/{old}", f"+++ b/{name}"]
+                parts.append("\n".join(header) + "\n" + patch.rstrip("\n") + "\n")
+            if len(batch) < 100:
+                break
+            page += 1
+        return "".join(parts)
+
+    def get_pr_diff_safe(self, pr: PRRef) -> str:
+        """The PR's diff; falls back to the file list when GitHub says it's too large."""
+        try:
+            return self.get_pr_diff(pr)
+        except GitHubAPIError as e:
+            if e.status_code in (406, 422):
+                return self.get_pr_diff_from_files(pr)
+            raise
+
     def get_file(self, pr: PRRef, path: str, ref: str) -> str | None:
         """Fetch a file's raw content at a ref (e.g. to read .reviewbot.yml from the PR branch)."""
         r = self._client.get(
