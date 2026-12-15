@@ -51,9 +51,21 @@ class ReviewConfig(BaseModel):
     min_confidence: float = 0.5
     max_inline_comments: int = 15
     ignore: list[str] = Field(
-        default_factory=lambda: ["*.lock", "package-lock.json", "poetry.lock", "*.min.js"]
+        default_factory=lambda: [
+            # dependencies and build output: generated, not written by the PR author
+            "node_modules/*", "*/node_modules/*", "vendor/*", "dist/*", "build/*", ".next/*",
+            "coverage/*",
+            # lockfiles and minified/map files
+            "*.lock", "package-lock.json", "pnpm-lock.yaml", "poetry.lock", "composer.lock",
+            "*.min.js", "*.min.css", "*.map",
+        ]
     )
     max_lines_per_chunk: int = 300
+    # Keeps one AI request small enough for free tiers (Groq allows ~8K tokens a minute)
+    max_chars_per_chunk: int = 12000
+    # Small files are reviewed together, up to this many per AI call (1 = one file per call).
+    # Free tiers allow ~100 requests a day, so this is what makes big PRs fit.
+    max_files_per_call: int = 8
     # Run static analysis tools (Ruff; Semgrep if installed) and pass results to reviewers as hints
     static_analysis: bool = True
 

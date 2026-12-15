@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import AfterValidator, BaseModel, Field, ValidationError
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import ReviewConfig
@@ -313,13 +313,24 @@ async def get_review(review_id: int, user: CurrentUser,
     )
 
 
+def is_incomplete(stats: dict | None) -> bool:
+    """Some files weren't reviewed because AI calls failed (e.g. a daily limit ran out)."""
+    stats = stats or {}
+    return bool(stats.get("failed_parts") or stats.get("llm_failures"))
+
+
 @router.post("/reviews/{review_id}/retry", response_model=ReviewOut,
              dependencies=[Depends(require_csrf_header)])
 async def retry_review(review_id: int, request: Request,
                        user: CurrentUser, s: DB):
     review = await _get_review(s, review_id, user)
-    if review.status != ReviewStatus.FAILED:
-        raise HTTPException(status_code=409, detail="Only failed reviews can be retried")
+    if review.status == ReviewStatus.DONE and is_incomplete(review.stats):
+        # Review the whole PR again and post a fresh review with the full results
+        await s.execute(delete(FindingRow).where(FindingRow.review_id == review.id))
+        review.github_review_id = review.github_review_url = None
+    elif review.status != ReviewStatus.FAILED:
+        raise HTTPException(status_code=409,
+                            detail="Only failed or incomplete reviews can be retried")
     review.status, review.error, review.attempts = ReviewStatus.QUEUED, None, 0
     review.started_at = review.finished_at = None
     await s.commit()

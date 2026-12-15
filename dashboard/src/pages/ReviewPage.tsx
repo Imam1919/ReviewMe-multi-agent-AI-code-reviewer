@@ -62,6 +62,11 @@ export function ReviewPage() {
   )
 }
 
+function isIncomplete(r: ReviewDetail): boolean {
+  const s = r.stats ?? {}
+  return Boolean(s.failed_parts || s.llm_failures)
+}
+
 function StatusNotice({ review: r }: { review: ReviewDetail }) {
   const qc = useQueryClient()
   const retry = useMutation({
@@ -83,6 +88,21 @@ function StatusNotice({ review: r }: { review: ReviewDetail }) {
         {r.error && <p className="mt-1 break-words font-mono text-xs text-ink">{r.error}</p>}
         <button className={`${buttonQuiet} mt-3`} onClick={() => retry.mutate()} disabled={retry.isPending}>
           {retry.isPending ? 'Starting…' : 'Retry review'}
+        </button>
+        {retry.isError && <p className="mt-2 text-critical">{(retry.error as Error).message}</p>}
+      </div>
+    )
+  if (r.status === 'done' && isIncomplete(r))
+    return (
+      <div role="alert" className="mt-6 rounded-md border border-medium/30 bg-medium-wash px-4 py-3 text-sm">
+        <p className="font-medium text-medium">Some files weren't reviewed.</p>
+        <p className="mt-1 break-words text-ink">
+          {r.error?.replace(/^Incomplete: /, '') ??
+            'Some AI calls failed, so parts of this pull request were not checked.'}
+        </p>
+        <p className="mt-1 text-pencil">Reviewing again checks the whole pull request and posts a new review.</p>
+        <button className={`${buttonQuiet} mt-3`} onClick={() => retry.mutate()} disabled={retry.isPending}>
+          {retry.isPending ? 'Starting…' : 'Review again'}
         </button>
         {retry.isError && <p className="mt-2 text-critical">{(retry.error as Error).message}</p>}
       </div>

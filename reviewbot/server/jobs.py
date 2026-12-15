@@ -17,7 +17,9 @@ import yaml
 from pydantic import ValidationError
 from sqlalchemy.orm import selectinload
 
-from ..agents.summarizer import render_markdown
+from ..agents import Analyzer
+from ..agents.reviewers import REVIEWERS
+from ..agents.summarizer import incomplete_note, render_markdown
 from ..config import LLMSettings, ReviewConfig
 from ..github_client import GitHubAPIError, GitHubClient, PRRef
 from ..llm import LLMClient, make_llm
@@ -67,6 +69,8 @@ def build_config(repo_settings: dict | None, yaml_text: str | None) -> ReviewCon
 
 
 def _is_transient(exc: Exception) -> bool:
+    if isinstance(exc, TransientError):
+        return True
     if isinstance(exc, GitHubAPIError):
         return exc.is_transient
     if isinstance(exc, (httpx.TransportError, TimeoutError, ConnectionError)):
@@ -133,7 +137,7 @@ async def run_review_job(ctx: JobContext, review_id: int, attempt: int = 1) -> s
                     return "closed", None, None
                 if info["head"]["sha"] != head_sha:
                     return "superseded", None, None
-                return "ok", gh.get_pr_diff(pr), gh.get_file(pr, ".reviewbot.yml", head_sha)
+                return "ok", gh.get_pr_diff_safe(pr), gh.get_file(pr, ".reviewbot.yml", head_sha)
 
         outcome, diff, config_text = await asyncio.to_thread(fetch)
         if outcome == "superseded":
@@ -141,12 +145,21 @@ async def run_review_job(ctx: JobContext, review_id: int, attempt: int = 1) -> s
                                  error="A newer commit was pushed before this review ran.")
         if outcome == "closed":
             return await _finish(db, review_id, ReviewStatus.SKIPPED, error="PR is closed.")
-        if len(diff.encode()) > ctx.settings.max_diff_bytes:
-            return await _finish(db, review_id, ReviewStatus.SKIPPED,
-                                 error=f"Diff larger than {ctx.settings.max_diff_bytes} bytes.")
-
-        # 3. Run the agents
+        # 3. Measure only what will really be reviewed: files matched by `ignore`
+        #    (node_modules/, dist/, lockfiles...) don't count towards the size limit
         config = build_config(repo_settings, config_text)
+        preview = Analyzer(config).run(diff, list(REVIEWERS))
+        size = sum(len(c.text.encode()) for c in preview.chunks)
+        if size > ctx.settings.max_diff_bytes:
+            return await _finish(
+                db, review_id, ReviewStatus.SKIPPED,
+                error=(f"Code to review is {size // 1000} KB, larger than the "
+                       f"{ctx.settings.max_diff_bytes // 1000} KB limit (after skipping "
+                       f"{len(preview.skipped)} ignored or deleted files). Add generated "
+                       "folders to `ignore` in .reviewbot.yml, or raise MAX_DIFF_BYTES."),
+            )
+
+        # 4. Run the agents
         llm = ctx.llm_factory()
         files_client = ctx.github_factory(token)  # full files at this commit, for Ruff/Semgrep
         try:
@@ -159,9 +172,21 @@ async def run_review_job(ctx: JobContext, review_id: int, attempt: int = 1) -> s
         if not any(run.analysis.routing.values()):  # nothing any reviewer should look at
             return await _finish(db, review_id, ReviewStatus.SKIPPED, mode=run.mode,
                                  error="No reviewable code changes (only docs, lockfiles, etc.).")
+        # Never post "no issues" for a review that didn't happen
+        stats = run.result.stats
+        if stats.get("review_parts") and stats.get("failed_parts") == stats["review_parts"]:
+            if stats.get("quota_error"):  # retrying now would fail the same way
+                return await _finish(
+                    db, review_id, ReviewStatus.FAILED, mode=run.mode, stats=stats,
+                    llm_model=llm.label[:255], llm_calls=llm.usage.calls,
+                    duration_ms=int((time.perf_counter() - started) * 1000),
+                    error=(f"{stats['quota_error']} No file could be reviewed, so nothing was "
+                           "posted. Retry this review once the limit resets."),
+                )
+            raise TransientError("Every AI call failed, so no file was reviewed.")
         body = render_markdown(run.result, run.analysis, run.mode)
 
-        # 4. Post to GitHub (skip if a previous attempt already posted)
+        # 5. Post to GitHub (skip if a previous attempt already posted)
         github_review_id, github_review_url = already_posted, None
         if already_posted is None:
             def post():
@@ -177,7 +202,7 @@ async def run_review_job(ctx: JobContext, review_id: int, attempt: int = 1) -> s
                 r.github_review_id, r.github_review_url = github_review_id, github_review_url
                 await s.commit()
 
-        # 5. Save results
+        # 6. Save results
         async with db.session() as s:
             r = await s.get(Review, review_id)
             for f in run.result.inline + run.result.general:
@@ -196,7 +221,8 @@ async def run_review_job(ctx: JobContext, review_id: int, attempt: int = 1) -> s
             r.tokens = llm.usage.prompt_tokens + llm.usage.completion_tokens
             r.duration_ms = int((time.perf_counter() - started) * 1000)
             r.finished_at = utcnow()
-            r.error = None
+            note = incomplete_note(stats)
+            r.error = f"Incomplete: {note}" if note else None
             await s.commit()
         log.info("Review %s done: %s findings", review_id, run.result.stats["final_findings"])
         return ReviewStatus.DONE

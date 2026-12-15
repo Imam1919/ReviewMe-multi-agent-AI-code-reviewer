@@ -93,7 +93,7 @@ async def _review(args) -> int:
         with console.status(f"Fetching {pr} from GitHub..."):
             info = gh.get_pr(pr)
             head_sha = info["head"]["sha"]
-            diff_text = gh.get_pr_diff(pr)
+            diff_text = gh.get_pr_diff_safe(pr)
             if not args.config:
                 config_text = gh.get_file(pr, ".reviewbot.yml", head_sha)
         console.print(f"[bold]{info['title']}[/] [dim]by {info['user']['login']}[/]")

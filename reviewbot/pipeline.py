@@ -76,7 +76,10 @@ async def run_review(
     #    the LLM client's semaphore keeps us under the provider's rate limit)
     async def timed(agent):
         start = time.perf_counter()
-        out = await agent.run(analysis.routing.get(agent.name, []))
+        out = await agent.run(
+            analysis.routing.get(agent.name, []), max_files=config.max_files_per_call,
+            max_lines=config.max_lines_per_chunk, max_chars=config.max_chars_per_chunk,
+        )
         timings[agent.name] = time.perf_counter() - start
         return out
 
@@ -95,6 +98,10 @@ async def run_review(
     result.stats["static_hints_attached"] = attached
     result.stats["llm_calls"] = llm.usage.calls
     result.stats["llm_failures"] = llm.usage.failures
+    result.stats["review_parts"] = llm.usage.parts
+    result.stats["failed_parts"] = llm.usage.failures
+    result.stats["unreviewed_files"] = sorted(llm.usage.unreviewed)
+    result.stats["quota_error"] = llm.usage.quota_error
     result.stats["tokens"] = llm.usage.prompt_tokens + llm.usage.completion_tokens
     result.stats["tokens_by_agent"] = llm.usage.by_role
     return PipelineRun(result=result, analysis=analysis, mode=mode, timings=timings,

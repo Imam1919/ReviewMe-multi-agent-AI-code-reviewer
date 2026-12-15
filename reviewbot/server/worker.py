@@ -56,5 +56,5 @@ class WorkerSettings:
     on_shutdown = shutdown
     redis_settings = RedisSettings.from_dsn(ServerSettings.from_env().redis_url)
     max_tries = MAX_ATTEMPTS
-    job_timeout = 15 * 60  # big PRs on slow free tiers can take a while
+    job_timeout = 60 * 60  # big PRs wait out free-tier rate limits, which takes a while
     max_jobs = 4
